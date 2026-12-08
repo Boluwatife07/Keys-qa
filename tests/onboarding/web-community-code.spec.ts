@@ -69,7 +69,8 @@ test.describe('Community codes (web)', () => {
     // ONB-077: a code typed before an address is picked shows no error
     await codeField(page).fill('ZZZZ99');
     await page.waitForTimeout(1_500);
-    await expect(page.getByText(INVALID), 'no code error before an address is picked').toHaveCount(0);
+    // A length hint ("Community codes are 8 characters") is fine; the code itself must not be looked up yet.
+    await expect.soft(page.getByText(/Invalid community code|not found|doesn.t exist/i), 'code not checked before an address is picked').toHaveCount(0);
 
     // ONB-073: codes that don't exist (wrong length, and right length) are refused
     await pickAddress(page, ONB.joinStreet);
