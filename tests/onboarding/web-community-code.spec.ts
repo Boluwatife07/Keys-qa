@@ -109,6 +109,8 @@ test.describe('Community codes (web)', () => {
     await expect.soft(page.getByRole('heading', { name: /found your community/i }), '"We found your community"').toBeVisible();
     await expect(page.getByText(ONB.joinCommunity, { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^Join/ })).toBeVisible();
+    // Elmhurst Road Neighbours has about 150 residents: no resident or committee counts under 500
+    await expect.soft(page.getByText(/\d+\s+(committee|residents?)/i), 'no counts for a community under 500').toHaveCount(0);
 
     // ONB-080: Not my community opens "What kind of area do you live in?" (nothing is created)
     await page.getByRole('link', { name: 'Not my community' }).click();
@@ -145,11 +147,13 @@ test.describe('Community codes (web)', () => {
     await page.waitForTimeout(1_500);
     console.log(`BUILDING CODE SCREEN: ${page.url()} | ${JSON.stringify(await page.getByRole('heading').allTextContents())}`);
     await expect.soft(page.getByText(/qa house/i).first(), 'the building is shown').toBeVisible();
-    await page.locator('input[type=radio]').first().check({ force: true }).catch(() => {});
+    if (await page.locator('input[type=radio]').count()) await page.locator('input[type=radio]').first().check({ force: true });
     await page.getByRole('button', { name: /^Join/ }).click();
 
     // Straight to the completion screen: "What type of home do you live in?" does not show
-    await expect(page.getByRole('heading', { name: /^Welcome to|is live/i })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('heading', { name: ONB.homeTypeHeading })).toHaveCount(0);
+    const welcome = page.getByRole('heading', { name: /^Welcome to|is live/i });
+    const homeType = page.getByRole('heading', { name: ONB.homeTypeHeading });
+    await expect(welcome.or(homeType).first()).toBeVisible({ timeout: 15_000 });
+    await expect.soft(homeType, 'no home type step after joining with a building code').toHaveCount(0);
   });
 });
