@@ -58,6 +58,20 @@ test.describe('Start and language (web)', () => {
   });
 });
 
+test.describe('Widths (web)', () => {
+  for (const size of [{ name: 'desktop', width: 1280, height: 832 }, { name: 'tablet', width: 744, height: 1133 }, { name: 'mobile', width: 393, height: 852 }]) {
+    test(`ONB-170 Sign-in screen fits the ${size.name} width (${size.width} px) with everything reachable`, async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await openSignIn(page);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, 'no sideways scrolling').toBeLessThanOrEqual(1);
+      for (const name of ['Continue', 'Continue with Apple', 'Continue with Google']) {
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport();
+      }
+    });
+  }
+});
+
 test.describe('Email screen (web)', () => {
   test('ONB-013 Apple and Google sign-in both show @cross-browser', async ({ page }) => {
     await openSignIn(page);
