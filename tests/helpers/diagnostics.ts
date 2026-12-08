@@ -18,6 +18,8 @@ export async function describePage(page: Page): Promise<string> {
           url: location.pathname + location.search,
           headings: list('h1,h2,h3', (e) => clean(e.textContent)),
           text: list('p,span,[role=alert],label', (e) => (e.children.length ? '' : clean(e.textContent))).slice(0, 40),
+          listItems: list('li,[role=listitem]', (e) => clean(e.textContent)).slice(0, 20),
+          menu: list('[role=menu] *,[role=dialog] button,[role=dialog] a', (e) => (e.children.length ? '' : clean(e.textContent))).slice(0, 20),
           buttons: list('button,[role=button],[role=menuitem]', (e) => clean(e.textContent) || `[${clean(e.getAttribute('aria-label'))}]`),
           links: list('a', (e) => `${clean(e.textContent) || clean(e.getAttribute('aria-label'))} -> ${e.getAttribute('href')}`),
           fields: list('input,textarea,select', (e) => {

@@ -29,7 +29,7 @@ async function resetTo(page: Page, email: string, newPassword: string, checkErro
 
   // ONB-060: email already filled in
   await expect(page.getByRole('heading', { name: AUTH.resetHeading })).toBeVisible();
-  await expect(page.locator('input[name="email"]')).toHaveValue(new RegExp(email.replace(/[+.]/g, '\\$&'), 'i'));
+  await expect(page.locator('input[name="email"]:visible')).toHaveValue(new RegExp(email.replace(/[+.]/g, '\\$&'), 'i'));
   const since = new Date();
   await page.getByRole('button', { name: 'Send reset code' }).click();
   await expect(page.getByRole('heading', { name: /check your email/i })).toBeVisible();
