@@ -14,7 +14,7 @@ Every test title starts with its ID in the **KEYS Release 1 · Test Cases** work
 
 Sign-up tests use a real inbox: each test signs up with a new "+" address of the QA Gmail (`<inbox>+qa-<time>-<test>@gmail.com`) and reads the code from the email. Every address starts with `+qa-`, so test accounts on dev are easy to find and delete.
 
-Tests that check a decision the app doesn't meet yet are expected to fail until it's fixed. For example, ONB-003 (language screen first, English UK and Deutsch only) fails today because the web app goes straight to the email screen and also lists English US.
+Tests that check a decision the app doesn't meet yet are expected to fail until it's fixed.
 
 ## Setup in GitHub (once)
 

@@ -24,18 +24,17 @@ import {
  */
 
 test.describe('Start and language (web)', () => {
-  test('ONB-003 Language screen shows before the email screen on first visit', async ({ page }) => {
+  test('ONB-003 First visit opens sign-in; the Language link opens the language screen (English UK, English US, Deutsch)', async ({ page }) => {
     // Each Playwright test gets a fresh browser profile, so this is a first visit.
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: AUTH.languageHeading })).toBeVisible();
-    await expect(emailField(page)).toHaveCount(0);
-  });
+    await expect(emailField(page), 'sign-in shows first, not the language screen').toBeVisible();
+    await expect(page.getByRole('heading', { name: AUTH.languageHeading })).toHaveCount(0);
 
-  test('ONB-003 Language screen lists only English (UK) and Deutsch, English (UK) selected, button Proceed', async ({ page }) => {
-    await page.goto(AUTH.languagePath);
-    const options = page.locator('input[type="radio"][name="language"]');
-    await expect(options).toHaveCount(2);
+    await page.getByRole('link', { name: /^Language/ }).click();
+    await expect(page.getByRole('heading', { name: AUTH.languageHeading })).toBeVisible();
+    await expect(page.locator('input[type="radio"][name="language"]')).toHaveCount(3);
     await expect(page.locator('input[name="language"][value="en-GB"]')).toBeChecked();
+    await expect(page.locator('input[name="language"][value="en-US"]')).toHaveCount(1);
     await expect(page.locator('input[name="language"][value="de"]')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Proceed' })).toBeVisible();
   });
