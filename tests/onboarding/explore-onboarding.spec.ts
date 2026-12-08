@@ -125,6 +125,7 @@ test('EXPLORE Full onboarding walk-through @explore', async ({ page }) => {
       console.log('ACTION: ticked checkbox');
     }
 
+    await page.waitForTimeout(800); // let the screen react to any option picked above
     let acted = false;
     for (const name of priority) {
       const btn = page.getByRole('button', { name, exact: true }).or(page.getByRole('link', { name, exact: true })).first();
@@ -136,7 +137,16 @@ test('EXPLORE Full onboarding walk-through @explore', async ({ page }) => {
       }
     }
     if (!acted) {
-      console.log('No known action on this screen: stopping.');
+      // Fallback: a button starting with Join / Create / Continue / Enter (e.g. "Join Riverside Court").
+      const fallback = page.getByRole('button', { name: /^(Join|Create|Continue|Enter|Proceed|Done|Next|Skip)/ }).filter({ visible: true }).first();
+      if ((await fallback.count()) && (await fallback.isEnabled().catch(() => false))) {
+        console.log(`ACTION: clicked fallback "${(await fallback.textContent())?.trim()}"`);
+        await fallback.click();
+        acted = true;
+      }
+    }
+    if (!acted) {
+      console.log(`No known action on this screen: stopping.\n${await describePage(page)}`);
       break;
     }
   }
