@@ -1,4 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { logScreenOnFailure } from '../helpers/diagnostics';
 import { needsInbox } from '../helpers/inbox';
 import { chooseHomeType, ONB, pickAddress, signUpToAddress } from '../helpers/onboarding';
@@ -12,7 +15,8 @@ import { chooseHomeType, ONB, pickAddress, signUpToAddress } from '../helpers/on
  */
 
 logScreenOnFailure();
-test.describe.configure({ mode: 'serial' });
+// Tests run in file order. The codes are kept in a small file, so a failure in one test
+// (which restarts the test process) doesn't lose them for the tests after it.
 
 const codeField = (page: Page) => page.locator('input[name="communityCode"]');
 const cont = (page: Page) => page.getByRole('button', { name: 'Continue', exact: true });
@@ -20,8 +24,9 @@ const cont = (page: Page) => page.getByRole('button', { name: 'Continue', exact:
 const INVALID = /Invalid community code|8 characters|not found|doesn.t exist|isn.t valid/i;
 const OTHER_STREET = 'Addington Road Reading'; // a Reading street that is not Elmhurst Road
 
-let streetCode = '';
-let buildingCode = '';
+const CODES_FILE = path.join(os.tmpdir(), `keys-qa-codes-${process.env.GITHUB_RUN_ID || 'local'}.json`);
+const saveCodes = (c: { streetCode: string; buildingCode: string }) => fs.writeFileSync(CODES_FILE, JSON.stringify(c));
+const loadCodes = () => (fs.existsSync(CODES_FILE) ? JSON.parse(fs.readFileSync(CODES_FILE, 'utf8')) : { streetCode: '', buildingCode: '' });
 
 /** Joins Elmhurst Road Neighbours as House or Building and returns the code on the invite screen. */
 async function joinElmhurstAndReadCode(page: Page, tag: string, home: 'House' | 'Building') {
@@ -55,13 +60,16 @@ test.describe('Community codes (web)', () => {
   test('SETUP-CODES Two members of Elmhurst Road Neighbours (house and building) give their invite codes', async ({ browser }) => {
     test.setTimeout(5 * 60_000);
     const a = await (await browser.newContext()).newPage();
-    streetCode = await joinElmhurstAndReadCode(a, 'codehouse', 'House');
+    const streetCode = await joinElmhurstAndReadCode(a, 'codehouse', 'House');
+    saveCodes({ streetCode, buildingCode: '' });
     const b = await (await browser.newContext()).newPage();
-    buildingCode = await joinElmhurstAndReadCode(b, 'codebld', 'Building');
+    const buildingCode = await joinElmhurstAndReadCode(b, 'codebld', 'Building');
+    saveCodes({ streetCode, buildingCode });
     expect.soft(buildingCode, 'a building member gets a different code from a street member').not.toBe(streetCode);
   });
 
   test('ONB-077 ONB-073 ONB-079 ONB-072 ONB-080 Code checks on the address screen, then a code match', async ({ page }) => {
+    const { streetCode } = loadCodes();
     test.skip(!streetCode, 'no street code from the setup test');
     test.setTimeout(4 * 60_000);
     await signUpToAddress(page, 'codecheck', 'Qa', 'Coder');
@@ -108,6 +116,7 @@ test.describe('Community codes (web)', () => {
   });
 
   test('ONB-074 E2E-06 (part) A valid code on an address it does not cover', async ({ page }) => {
+    const { streetCode } = loadCodes();
     test.skip(!streetCode, 'no street code from the setup test');
     test.setTimeout(4 * 60_000);
     await signUpToAddress(page, 'codeelig', 'Qa', 'Elsewhere');
@@ -125,6 +134,7 @@ test.describe('Community codes (web)', () => {
   });
 
   test('ONB-075 A building code on the same street: join the building, no home type step', async ({ page }) => {
+    const { buildingCode } = loadCodes();
     test.skip(!buildingCode, 'no building code from the setup test');
     test.setTimeout(4 * 60_000);
     await signUpToAddress(page, 'codejoinbld', 'Qa', 'Neighbour');
