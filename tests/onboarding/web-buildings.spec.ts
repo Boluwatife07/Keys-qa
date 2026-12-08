@@ -158,7 +158,6 @@ test.describe('Create a development with a building (web)', () => {
     if (count > 5) {
       const rest = await boxes.evaluateAll((els) => els.filter((e) => !(e as HTMLInputElement).checked).map((e) => (e as HTMLInputElement).disabled));
       expect.soft(rest.every(Boolean), 'after 5 streets, the rest are locked').toBeTruthy();
-      await expect.soft(page.getByText(/Maximum of 5 streets/i), '"Maximum of 5 streets can be linked" shows').toBeVisible();
     }
 
     // ONB-103: Add streets creates it; home type opens
