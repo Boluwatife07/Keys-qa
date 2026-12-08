@@ -70,10 +70,15 @@ export async function logOut(page: Page) {
     .first();
 
   if (!(await logOutControl.isVisible())) {
-    // Log out usually sits under Profile / Settings in the left menu.
-    await page.getByRole('link', { name: /profile/i }).first().click();
+    // Log out sits under Profile / Settings. Go there directly: the left-menu link
+    // can be covered by the product tour overlay.
+    await page.goto('/profile');
+    if (!(await logOutControl.isVisible({ timeout: 5_000 }).catch(() => false))) {
+      const settings = page.getByRole('link', { name: /settings/i }).or(page.getByRole('button', { name: /settings/i })).first();
+      if (await settings.isVisible().catch(() => false)) await settings.click({ force: true });
+    }
   }
-  await logOutControl.click();
+  await logOutControl.click({ force: true });
 
   const confirm = page.getByRole('dialog').getByRole('button', { name: /log ?out|yes|confirm/i });
   await confirm.click();

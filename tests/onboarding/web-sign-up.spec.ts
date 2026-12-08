@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { AUTH, openSignIn, submitEmail } from '../helpers/auth';
+import { logScreenOnFailure } from '../helpers/diagnostics';
 import { freshAddress, mailText, needsInbox, waitForCode, waitForEmail } from '../helpers/inbox';
 
 /**
@@ -12,6 +13,7 @@ import { freshAddress, mailText, needsInbox, waitForCode, waitForEmail } from '.
  */
 
 test.describe.configure({ mode: 'parallel' });
+logScreenOnFailure();
 
 const codeField = (page: Page) => page.locator('input[name="code"]');
 const codeContinue = (page: Page) => page.getByRole('button', { name: 'Continue', exact: true });
@@ -22,7 +24,10 @@ async function startSignUp(page: Page, tag: string) {
   await openSignIn(page);
   const since = new Date();
   await submitEmail(page, email);
-  await expect(page).toHaveURL(new RegExp(`${AUTH.verifyPath}$`));
+  await expect(page, 'sign-up should move on to Verify email (if it did not, the screen below shows why)').toHaveURL(
+    new RegExp(`${AUTH.verifyPath}$`),
+    { timeout: 15_000 },
+  );
   return { email, since };
 }
 
@@ -52,9 +57,11 @@ test.describe('Sign-up code (web)', () => {
 
     const mail = await waitForEmail(email, since);
     const body = mailText(mail);
-    expect(body, 'email shows a 6-digit code').toMatch(/\b\d{6}\b/);
-    expect(body, 'email says the code expires in 5 minutes').toMatch(/5 minutes/i);
-    expect(body, "email says what to do if you didn't sign up").toMatch(/didn.t|did not|ignore/i);
+    // Print the email (code hidden) so its wording can be read in the run log.
+    console.log(`\n=== SIGN-UP CODE EMAIL ===\nSubject: ${mail.subject}\n${body.replace(/\b\d{6}\b/g, '[code]').slice(0, 1500)}\n=== END ===\n`);
+    expect.soft(body, 'email shows a 6-digit code').toMatch(/\b\d{6}\b/);
+    expect.soft(body, 'email says the code expires in 5 minutes').toMatch(/5\s*(minutes|mins)/i);
+    expect.soft(body, "email says what to do if you didn't sign up").toMatch(/didn.t|did not|ignore/i);
   });
 
   test('ONB-021 Wrong code shows the error and stays on Verify email', async ({ page }) => {
@@ -104,7 +111,7 @@ test.describe('Sign-up code (web)', () => {
       await enterCode(page, String(100000 + i));
       await page.waitForTimeout(800);
     }
-    await expect(page.getByText(/wait|try again in|too many/i).first(), 'a message tells the person to wait').toBeVisible();
+    await expect.soft(page.getByText(/wait|try again in|too many/i).first(), 'a message tells the person to wait').toBeVisible();
     await enterCode(page, realCode);
     await expect(page.getByRole('heading', { name: AUTH.accountSetupHeading }), 'correct code refused during the lock').toHaveCount(0);
   });

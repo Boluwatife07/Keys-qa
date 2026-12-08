@@ -12,6 +12,7 @@ import {
   submitEmail,
   testEmail,
 } from '../helpers/auth';
+import { logScreenOnFailure } from '../helpers/diagnostics';
 
 /**
  * Onboarding tab, web: start, language, email screen, log in, log out.
@@ -23,7 +24,15 @@ import {
  *   These need a test code on dev or a test inbox from the backend team.
  */
 
+logScreenOnFailure();
+
 test.describe('Start and language (web)', () => {
+  test('W-SPL-01.2 Resident/vendor choice is not shown on first visit', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: /I.m a vendor/i }).or(page.getByRole('button', { name: /I.m a vendor/i }))).toHaveCount(0);
+    await expect(page.getByText(/I.m a resident/i)).toHaveCount(0);
+  });
+
   test('ONB-003 First visit opens sign-in; the Language link opens the language screen (English UK, English US, Deutsch)', async ({ page }) => {
     // Each Playwright test gets a fresh browser profile, so this is a first visit.
     await page.goto('/');
@@ -116,12 +125,13 @@ test.describe('Log in (web)', () => {
     await expect(page.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute('href', AUTH.resetPath);
     await expect(loginButton(page)).toBeVisible();
 
-    // Show / hide password
+    // Show / hide password: one toggle button ("Show password", pressed or not)
+    const toggle = page.getByRole('button', { name: 'Show password' });
     await passwordField(page).fill('Example!123');
     await expect(passwordField(page)).toHaveAttribute('type', 'password');
-    await page.getByRole('button', { name: 'Show password' }).click();
+    await toggle.click();
     await expect(passwordField(page)).toHaveAttribute('type', 'text');
-    await page.getByRole('button', { name: /hide password/i }).click();
+    await toggle.click();
     await expect(passwordField(page)).toHaveAttribute('type', 'password');
   });
 

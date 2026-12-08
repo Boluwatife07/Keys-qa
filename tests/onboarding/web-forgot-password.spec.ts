@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { AUTH, logIn, loginButton, openSignIn, passwordField, submitEmail } from '../helpers/auth';
+import { logScreenOnFailure } from '../helpers/diagnostics';
 import { mailText, needsInbox, resetAccountAddress, waitForCode, waitForEmail } from '../helpers/inbox';
 
 /**
@@ -14,12 +15,16 @@ import { mailText, needsInbox, resetAccountAddress, waitForCode, waitForEmail } 
  * may need a fix on the first run.
  */
 
-const resetPassword = process.env.KEYS_RESET_PASSWORD || '';
+logScreenOnFailure();
+
+const resetPassword =process.env.KEYS_RESET_PASSWORD || '';
 const tempPassword = 'Keys!Temp2026x';
 
 async function resetTo(page: Page, email: string, newPassword: string, checkErrors = false) {
   await openSignIn(page);
   await submitEmail(page, email);
+  await page.waitForURL(/\/auth\/(login|email\/verify)/);
+  test.skip(page.url().includes('/verify'), 'The forgot-password test account does not exist yet: run the one-off setup');
   await page.getByRole('link', { name: 'Forgot password?' }).click();
 
   // ONB-060: email already filled in
