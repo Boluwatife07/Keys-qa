@@ -79,7 +79,7 @@ test('EXPLORE Full onboarding walk-through @explore', async ({ page }) => {
   await show(page, 'ADDRESS PICKED');
 
   // Walk the rest: take the "happy path" action on each screen and print it.
-  const priority = ['Join community', 'Proceed', 'Enter community', 'Skip for now', 'Continue', 'Post now', 'Post', 'Next', 'Done', 'Skip'];
+  const priority = ['Join community', 'Create my community', 'Create community', 'Proceed', 'Enter community', 'Skip for now', 'Continue', 'Post now', 'Post', 'Next', 'Done', 'Skip'];
   let lastScreen = '';
   let sameCount = 0;
   for (let stepNo = 1; stepNo <= 25; stepNo++) {
@@ -98,6 +98,12 @@ test('EXPLORE Full onboarding walk-through @explore', async ({ page }) => {
     if (await house.isVisible().catch(() => false) && !(await house.isChecked().catch(() => true))) {
       await house.check({ force: true });
       console.log('ACTION: picked House');
+    }
+    // Area type (only if creating): pick Residential street if it can be picked.
+    const street = page.getByRole('radio', { name: /residential street/i }).first();
+    if (await street.isVisible().catch(() => false) && (await street.isEnabled().catch(() => false)) && !(await street.isChecked().catch(() => true))) {
+      await street.check({ force: true });
+      console.log('ACTION: picked Residential street');
     }
     // Safety guidelines tick box.
     const box = page.getByRole('checkbox').first();
