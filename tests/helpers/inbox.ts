@@ -34,7 +34,7 @@ export function resetAccountAddress(): string {
  * Waits for the newest email sent to `to` after `since`.
  * Looks in the inbox and in spam, every 5 seconds, for up to `timeoutMs`.
  */
-export async function waitForEmail(to: string, since: Date, timeoutMs = 120_000): Promise<Mail> {
+export async function waitForEmail(to: string, since: Date, timeoutMs = 180_000): Promise<Mail> {
   const client = new ImapFlow({
     host: 'imap.gmail.com',
     port: 993,
