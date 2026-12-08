@@ -29,8 +29,14 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, grep: /@cross-browser/ },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] }, grep: /@cross-browser/ },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+      // One-off setup tests run only when asked for (RUN_SETUP=true, or the "Run setup" box in GitHub).
+      grep: process.env.RUN_SETUP === 'true' ? /@setup/ : undefined,
+      grepInvert: process.env.RUN_SETUP === 'true' ? undefined : /@setup/,
+    },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, grep: process.env.RUN_SETUP === 'true' ? /^$/ : /@cross-browser/ },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, grep: process.env.RUN_SETUP === 'true' ? /^$/ : /@cross-browser/ },
   ],
 });

@@ -3,7 +3,12 @@ name: Nightly KEYS web tests
 on:
   schedule:
     - cron: '0 1 * * *' # 01:00 UTC = 02:00 Lagos, every night
-  workflow_dispatch: {} # "Run workflow" button for a run on demand
+  workflow_dispatch: # "Run workflow" button for a run on demand
+    inputs:
+      run_setup:
+        description: 'Run the one-off setup instead (creates the forgot-password test account)'
+        type: boolean
+        default: false
 
 jobs:
   test:
@@ -14,6 +19,10 @@ jobs:
       KEYS_BASE_URL: ${{ vars.KEYS_BASE_URL || 'https://app.keyscommunity.co.uk' }}
       KEYS_TEST_EMAIL: ${{ secrets.KEYS_TEST_EMAIL }}
       KEYS_TEST_PASSWORD: ${{ secrets.KEYS_TEST_PASSWORD }}
+      KEYS_INBOX_EMAIL: ${{ secrets.KEYS_INBOX_EMAIL }}
+      KEYS_INBOX_APP_PASSWORD: ${{ secrets.KEYS_INBOX_APP_PASSWORD }}
+      KEYS_RESET_PASSWORD: ${{ secrets.KEYS_RESET_PASSWORD }}
+      RUN_SETUP: ${{ inputs.run_setup && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
 

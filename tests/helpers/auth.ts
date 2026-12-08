@@ -11,7 +11,15 @@ export const AUTH = {
   languageHeading: 'Choose your preferred language',
   invalidEmail: 'Enter an email address, like name@example.com',
   incorrectPassword: 'Incorrect password',
-  termsUrl: 'https://www.keyscommunity.co.uk/terms-of-business',
+  verifyPath: '/auth/email/verify',
+  verifyHeading: 'Verify email address',
+  invalidCode: 'Invalid verification code. Please check and try again.',
+  resendCountdown: /Resend code in \d+s/,
+  accountSetupHeading: /Let.s get to know you/i,
+  homeAddressHeading: /What.s your home address/i,
+  resetHeading: 'Forgot your password?',
+  passwordsDoNotMatch: 'Passwords do not match',
+  termsUrl:'https://www.keyscommunity.co.uk/terms-of-business',
   privacyUrl: 'https://www.keyscommunity.co.uk/privacy-policy',
 };
 
