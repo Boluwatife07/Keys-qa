@@ -105,6 +105,19 @@ test('EXPLORE Full onboarding walk-through @explore', async ({ page }) => {
       await street.check({ force: true });
       console.log('ACTION: picked Residential street');
     }
+    // Any other choice list with nothing picked yet (community card, building): pick the first option.
+    const radios = page.locator('input[type=radio]');
+    const radioCount = await radios.count();
+    if (radioCount > 0 && (await page.locator('input[type=radio]:checked').count()) === 0) {
+      for (let r = 0; r < radioCount; r++) {
+        const opt = radios.nth(r);
+        if (await opt.isEnabled().catch(() => false)) {
+          await opt.check({ force: true });
+          console.log(`ACTION: picked option ${r + 1} of ${radioCount}`);
+          break;
+        }
+      }
+    }
     // Safety guidelines tick box.
     const box = page.getByRole('checkbox').first();
     if (await box.isVisible().catch(() => false) && !(await box.isChecked().catch(() => true))) {
