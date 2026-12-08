@@ -46,23 +46,35 @@ test('EXPLORE Create a development (name check, shape, building) @explore', asyn
   await clickIf(page, 'Proceed');
   await show(page, 'NAME YOUR DEVELOPMENT (empty)');
 
+  const nameBox = page.locator('input[name="name"]');
   for (const name of ['Riverside Quarter', 'riverside quarter', 'The Riverside Quarter Estate', 'Riverside Quartr']) {
-    await typeInto(page, name);
+    if (!page.url().endsWith('/onboarding/create/development')) {
+      await page.goto('/onboarding/create/development');
+    }
+    await nameBox.fill(name);
+    console.log(`ACTION: typed "${name}"`);
     await clickIf(page, 'Proceed');
     await show(page, `AFTER NAME "${name}"`);
-    if (!(await page.locator('input[type=text]:visible').count())) {
-      // Left the name screen (list or next step): try going back to the name field.
-      await clickIf(page, /This is a different development|Back/);
-      await show(page, 'AFTER BACK');
-    }
+    const alert = await page.locator('[role=alert], [id$="-error"], p, span').filter({ hasText: /exist|nearby|join it|similar/i }).allTextContents().catch(() => []);
+    console.log(`NAME MESSAGE: ${JSON.stringify(alert.slice(0, 3))}`);
+  }
+
+  // Look at the "join it" screen without joining (it would change the seeded development).
+  if (!page.url().endsWith('/onboarding/create/development')) await page.goto('/onboarding/create/development');
+  await nameBox.fill('Riverside Quarter');
+  await clickIf(page, 'Proceed');
+  if (await clickIf(page, 'join it')) {
+    await show(page, 'JOIN EXISTING DEVELOPMENT SCREEN (not joined)');
+    await page.goto('/onboarding/create/development');
   }
 
   // Create with a unique name.
   const unique = `QA Gardens ${stamp()}`;
-  if (await page.locator('input[type=text]:visible').count()) {
-    await typeInto(page, unique);
-    await clickIf(page, 'Proceed');
-  }
+  await nameBox.fill('');
+  await show(page, 'EMPTY NAME');
+  console.log(`Proceed enabled with empty name: ${await page.getByRole('button', { name: 'Proceed' }).isEnabled()}`);
+  await nameBox.fill(unique);
+  await clickIf(page, 'Proceed');
   await show(page, 'AFTER UNIQUE NAME');
   if (await clickIf(page, 'Continue with creation')) {
     await show(page, 'ARE YOU SURE');
