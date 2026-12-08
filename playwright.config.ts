@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import 'dotenv/config';
 
+const mode = process.env.RUN_MODE || (process.env.RUN_SETUP === 'true' ? 'setup' : 'nightly');
+
 /**
  * Every test title starts with its ID from the "KEYS Release 1 · Test Cases"
  * workbook (e.g. "ONB-015"), so results can be matched back to the Sheet.
@@ -32,11 +34,12 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // One-off setup tests run only when asked for (RUN_SETUP=true, or the "Run setup" box in GitHub).
-      grep: process.env.RUN_SETUP === 'true' ? /@setup/ : undefined,
-      grepInvert: process.env.RUN_SETUP === 'true' ? undefined : /@setup/,
+      // Nightly runs everything except one-off @setup and on-demand @explore tests.
+      // RUN_MODE=setup or RUN_MODE=explore runs only those.
+      grep: mode === 'nightly' ? undefined : new RegExp(`@${mode}`),
+      grepInvert: mode === 'nightly' ? /@setup|@explore/ : undefined,
     },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, grep: process.env.RUN_SETUP === 'true' ? /^$/ : /@cross-browser/ },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] }, grep: process.env.RUN_SETUP === 'true' ? /^$/ : /@cross-browser/ },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, grep: mode === 'nightly' ? /@cross-browser/ : /^$/ },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, grep: mode === 'nightly' ? /@cross-browser/ : /^$/ },
   ],
 });

@@ -32,7 +32,7 @@ Without the secrets, the tests that need them are skipped, not failed.
 
 ### One-off: create the forgot-password test account
 
-After adding `KEYS_RESET_PASSWORD`: Actions → Nightly KEYS web tests → **Run workflow**, tick **Run the one-off setup**, run. It signs up `<inbox>+qa-reset@gmail.com` with that password. Only needed once.
+After adding `KEYS_RESET_PASSWORD`: Actions → Nightly KEYS web tests → **Run workflow**, choose mode **setup**, run. It signs up `<inbox>+qa-reset@gmail.com` with that password. Only needed once.
 
 ## Seeing results
 
@@ -49,3 +49,9 @@ cp .env.example .env   # fill in the test account
 npx playwright test
 npx playwright show-report
 ```
+
+## Modes (Run workflow → mode)
+
+- **nightly**: all tests (also what runs every night)
+- **setup**: one-off test accounts (forgot-password account)
+- **explore**: signs up a fresh account and walks every onboarding screen, printing each screen in the run log. Used to learn new screens before writing tests.

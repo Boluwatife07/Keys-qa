@@ -5,10 +5,11 @@ on:
     - cron: '0 1 * * *' # 01:00 UTC = 02:00 Lagos, every night
   workflow_dispatch: # "Run workflow" button for a run on demand
     inputs:
-      run_setup:
-        description: 'Run the one-off setup instead (creates the forgot-password test account)'
-        type: boolean
-        default: false
+      mode:
+        description: 'What to run: nightly (all tests), setup (one-off test accounts) or explore (walk through screens and log them)'
+        type: choice
+        options: [nightly, setup, explore]
+        default: nightly
 
 jobs:
   test:
@@ -22,7 +23,7 @@ jobs:
       KEYS_INBOX_EMAIL: ${{ secrets.KEYS_INBOX_EMAIL }}
       KEYS_INBOX_APP_PASSWORD: ${{ secrets.KEYS_INBOX_APP_PASSWORD }}
       KEYS_RESET_PASSWORD: ${{ secrets.KEYS_RESET_PASSWORD }}
-      RUN_SETUP: ${{ inputs.run_setup && 'true' || 'false' }}
+      RUN_MODE: ${{ inputs.mode || 'nightly' }}
     steps:
       - uses: actions/checkout@v4
 
