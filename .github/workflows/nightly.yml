@@ -11,7 +11,7 @@ on:
         options: [nightly, setup, explore]
         default: nightly
       only:
-        description: 'Optional: run only tests whose file or title matches this text (e.g. web-onboarding)'
+        description: 'Optional: run only tests whose title contains this text or ID (e.g. E2E-01 or ONB-0)'
         type: string
         default: ''
 
@@ -48,7 +48,7 @@ jobs:
         env:
           ONLY: ${{ inputs.only || '' }}
         run: |
-          if [ -n "$ONLY" ]; then npx playwright test "$ONLY"; else npx playwright test; fi
+          if [ -n "$ONLY" ]; then npx playwright test --grep "$ONLY"; else npx playwright test; fi
 
       - name: Write summary
         if: always()
