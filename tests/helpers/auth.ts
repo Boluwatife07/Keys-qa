@@ -1,0 +1,73 @@
+import { expect, Page, test } from '@playwright/test';
+
+/** Text and paths seen on the live dev web app (checked 8 Dec 2026). */
+export const AUTH = {
+  signInPath: '/auth',
+  loginPath: '/auth/login',
+  resetPath: '/auth/reset',
+  languagePath: '/language',
+  signInHeading: 'Get closer with your neighbourhood.',
+  loginHeading: 'Welcome back',
+  languageHeading: 'Choose your preferred language',
+  invalidEmail: 'Enter an email address, like name@example.com',
+  incorrectPassword: 'Incorrect password',
+  termsUrl: 'https://www.keyscommunity.co.uk/terms-of-business',
+  privacyUrl: 'https://www.keyscommunity.co.uk/privacy-policy',
+};
+
+export const testEmail = process.env.KEYS_TEST_EMAIL || '';
+export const testPassword = process.env.KEYS_TEST_PASSWORD || '';
+
+/** Skips the current test when the test account isn't configured. */
+export function needsTestAccount(withPassword = false) {
+  test.skip(!testEmail, 'KEYS_TEST_EMAIL is not set');
+  if (withPassword) test.skip(!testPassword, 'KEYS_TEST_PASSWORD is not set');
+}
+
+export const emailField = (page: Page) => page.getByPlaceholder('Enter email address');
+export const passwordField = (page: Page) => page.getByPlaceholder('Enter password');
+export const continueButton = (page: Page) => page.getByRole('button', { name: 'Continue', exact: true });
+export const loginButton = (page: Page) => page.getByRole('button', { name: 'Log in', exact: true });
+
+export async function openSignIn(page: Page) {
+  await page.goto(AUTH.signInPath);
+  await expect(emailField(page)).toBeVisible();
+}
+
+export async function submitEmail(page: Page, email: string) {
+  await emailField(page).fill(email);
+  await continueButton(page).click();
+}
+
+/** Signs in with the test account and waits until the app has left the sign-in pages. */
+export async function logIn(page: Page, email = testEmail, password = testPassword) {
+  await openSignIn(page);
+  await submitEmail(page, email);
+  await expect(page).toHaveURL(new RegExp(`${AUTH.loginPath}$`));
+  await passwordField(page).fill(password);
+  await loginButton(page).click();
+  await expect(page).not.toHaveURL(/\/auth/, { timeout: 20_000 });
+}
+
+/**
+ * Logs out through the app's own Log out control and its confirmation.
+ * The exact place of the control is confirmed on the first real run;
+ * it matches a link, button or menu item named "Log out".
+ */
+export async function logOut(page: Page) {
+  const logOutControl = page
+    .getByRole('button', { name: /log ?out/i })
+    .or(page.getByRole('link', { name: /log ?out/i }))
+    .or(page.getByRole('menuitem', { name: /log ?out/i }))
+    .first();
+
+  if (!(await logOutControl.isVisible())) {
+    // Log out usually sits under Profile / Settings in the left menu.
+    await page.getByRole('link', { name: /profile/i }).first().click();
+  }
+  await logOutControl.click();
+
+  const confirm = page.getByRole('dialog').getByRole('button', { name: /log ?out|yes|confirm/i });
+  await confirm.click();
+  await expect(page.getByRole('heading', { name: AUTH.signInHeading })).toBeVisible({ timeout: 20_000 });
+}

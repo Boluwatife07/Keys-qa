@@ -1,0 +1,57 @@
+name: Nightly KEYS web tests
+
+on:
+  schedule:
+    - cron: '0 1 * * *' # 01:00 UTC = 02:00 Lagos, every night
+  workflow_dispatch: {} # "Run workflow" button for a run on demand
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      KEYS_BASE_URL: ${{ vars.KEYS_BASE_URL || 'https://app.keyscommunity.co.uk' }}
+      KEYS_TEST_EMAIL: ${{ secrets.KEYS_TEST_EMAIL }}
+      KEYS_TEST_PASSWORD: ${{ secrets.KEYS_TEST_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: |
+          npm install
+          npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run tests
+        run: npx playwright test
+
+      - name: Write summary
+        if: always()
+        run: |
+          node -e '
+          const r = require("./results/results.json");
+          const rows = [];
+          const walk = s => { (s.specs||[]).forEach(sp => sp.tests.forEach(t => {
+            const res = t.results[t.results.length-1] || {};
+            rows.push([sp.title, t.projectName, res.status || "skipped"]);
+          })); (s.suites||[]).forEach(walk); };
+          r.suites.forEach(walk);
+          const icon = s => ({passed:"✅",failed:"❌",timedOut:"❌",skipped:"⏭️"}[s]||s);
+          let md = "## KEYS nightly web tests\n\n| Test | Browser | Result |\n|---|---|---|\n";
+          rows.forEach(([t,p,s]) => md += `| ${t} | ${p} | ${icon(s)} ${s} |\n`);
+          require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+          ' || echo "No results file"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.run_number }}
+          path: |
+            playwright-report/
+            results/
+          retention-days: 14

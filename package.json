@@ -1,0 +1,15 @@
+{
+  "name": "keys-qa",
+  "private": true,
+  "description": "Automated end-to-end tests for the KEYS web app (dev). Test IDs match the 'KEYS Release 1 · Test Cases' workbook.",
+  "scripts": {
+    "test": "playwright test",
+    "test:onboarding": "playwright test tests/onboarding",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.0.0",
+    "dotenv": "^16.4.5"
+  }
+}
