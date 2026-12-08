@@ -15,6 +15,11 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Microsoft's Playwright image: browsers already installed, nothing to download.
+    # Keep the version in step with @playwright/test in package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --user 1001
     env:
       CI: 'true'
       KEYS_BASE_URL: ${{ vars.KEYS_BASE_URL || 'https://app.keyscommunity.co.uk' }}
@@ -32,14 +37,8 @@ jobs:
           node-version: 22
 
       - name: Install
-        timeout-minutes: 15
-        run: |
-          npm install
-          # Browser download sometimes stalls on GitHub's side: give each try 5 minutes, up to 3 tries.
-          for i in 1 2 3; do
-            timeout 300 npx playwright install --with-deps chromium firefox webkit && break
-            echo "Browser install attempt $i failed, retrying"
-          done
+        timeout-minutes: 5
+        run: npm ci || npm install
 
       - name: Run tests
         run: npx playwright test
