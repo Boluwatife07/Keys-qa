@@ -18,7 +18,7 @@ export const AUTH = {
   accountSetupHeading: /Let.s get to know you/i,
   homeAddressHeading: /What.s your home address/i,
   resetHeading: 'Forgot your password?',
-  passwordsDoNotMatch: 'Passwords do not match',
+  passwordsDoNotMatch: /passwords? (do not|don.t) match/i, // web shows "The passwords don’t match"
   termsUrl:'https://www.keyscommunity.co.uk/terms-of-business',
   privacyUrl: 'https://www.keyscommunity.co.uk/privacy-policy',
 };

@@ -61,7 +61,11 @@ async function resetTo(page: Page, email: string, newPassword: string, checkErro
     // ONB-064: same rules as sign-up
     await newPw.fill('keys2026');
     await confirmPw.fill('keys2026');
-    await expect(resetButton, 'weak password is refused').toBeDisabled();
+    await expect.soft(resetButton, 'Reset password is disabled for a weak password').toBeDisabled({ timeout: 2_000 });
+    if (await resetButton.isEnabled()) {
+      await resetButton.click();
+      await expect(newPw, 'weak password is not accepted').toBeVisible();
+    }
     await newPw.fill(newPassword);
     await confirmPw.fill(newPassword + 'x');
     if (await resetButton.isEnabled()) await resetButton.click();
