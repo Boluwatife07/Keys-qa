@@ -213,3 +213,43 @@ test('CAPTURE B Pioneer: street community and development screens @explore', asy
   await expect(page.getByRole('heading', { name: /is live/i })).toBeVisible({ timeout: 20_000 });
   await snap(page, 'community-is-live');
 });
+
+test('CAPTURE C Tablet and mobile widths of key screens @explore', async ({ page }) => {
+  needsInbox();
+  test.setTimeout(8 * 60_000);
+  n = 200;
+  const sizes = [
+    { tag: 'tablet', width: 744, height: 1133 },
+    { tag: 'mobile', width: 393, height: 852 },
+  ];
+  const both = async (name: string) => {
+    for (const s of sizes) {
+      await page.setViewportSize({ width: s.width, height: s.height });
+      await snap(page, `${name}-${s.tag}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 832 });
+  };
+  await page.goto('/auth');
+  await both('email');
+  await signUpToAddress(page, 'capturesizes', 'Qa', 'Sizes');
+  await pickAddress(page, ONB.joinStreet);
+  await both('address-filled');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: ONB.pickCommunityHeading })).toBeVisible();
+  await page.locator('input[name="communityId"]').first().check({ force: true });
+  await both('match-selected');
+  await page.getByRole('button', { name: /^Join/ }).click();
+  await chooseHomeType(page, 'House');
+  await page.getByRole('link', { name: 'Enter community' }).click();
+  await expect(page.getByRole('heading', { name: ONB.verifyHeading })).toBeVisible();
+  await both('verify-almost-done');
+  await page.getByRole('link', { name: 'Skip for now' }).click();
+  await page.locator('input[type=file]').setInputFiles(path.join(__dirname, '..', 'fixtures', 'photo.jpg'));
+  await page.locator('textarea[name="about"]').fill('Hi neighbours! I am new to the area and excited to meet people nearby.');
+  await page.locator('input[name="safety"]').check({ force: true });
+  await both('profile-filled');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: ONB.inviteHeading })).toBeVisible();
+  await page.getByRole('button', { name: /Tap to copy link/ }).click();
+  await both('invite-copied');
+});
