@@ -16,7 +16,8 @@ test.describe.configure({ mode: 'serial' });
 
 const codeField = (page: Page) => page.locator('input[name="communityCode"]');
 const cont = (page: Page) => page.getByRole('button', { name: 'Continue', exact: true });
-const INVALID = /Invalid community code/i;
+// Refusal messages seen: "Community codes are 8 characters" (wrong length), "Invalid community code…" (not found).
+const INVALID = /Invalid community code|8 characters|not found|doesn.t exist|isn.t valid/i;
 const OTHER_STREET = 'Addington Road Reading'; // a Reading street that is not Elmhurst Road
 
 let streetCode = '';
@@ -70,11 +71,15 @@ test.describe('Community codes (web)', () => {
     await page.waitForTimeout(1_500);
     await expect(page.getByText(INVALID), 'no code error before an address is picked').toHaveCount(0);
 
-    // ONB-073: a code that doesn't exist
+    // ONB-073: codes that don't exist (wrong length, and right length) are refused
     await pickAddress(page, ONB.joinStreet);
-    await cont(page).click();
-    await expect(page.getByText(INVALID), '"ZZZZ99" is refused').toBeVisible({ timeout: 10_000 });
-    await expect(page).toHaveURL(new RegExp(`${ONB.addressPath}$`));
+    for (const bad of ['ZZZZ99', 'ZZZZ9999']) {
+      await codeField(page).fill(bad);
+      await cont(page).click();
+      await expect(page.getByText(INVALID).first(), `"${bad}" is refused`).toBeVisible({ timeout: 10_000 });
+      await expect(page).toHaveURL(new RegExp(`${ONB.addressPath}$`));
+      console.log(`"${bad}" refused with: ${await page.getByText(INVALID).first().textContent()}`);
+    }
 
     // ONB-079: lower case, or a space after it, is refused
     for (const variant of [streetCode.toLowerCase(), `${streetCode} `]) {
