@@ -1,0 +1,21 @@
+https://app.keyscommunity.co.uk/auth/register
+
+ACCOUNT SETUP
+
+Let’s get to know you
+
+Provide your full legal name to set up your account and secure it with a password.
+
+First name
+Last name
+Create password
+At least 8 characters
+, not met yet
+Upper- and lower-case letters
+, not met yet
+At least one number
+, not met yet
+At least one special character
+, not met yet
+Confirm password
+Continue

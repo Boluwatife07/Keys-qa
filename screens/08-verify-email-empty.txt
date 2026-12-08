@@ -1,0 +1,11 @@
+https://app.keyscommunity.co.uk/auth/email/verify
+
+Verify email address
+
+Enter the 6-digit verification code sent to aladegrace176+qa-26120820363531t-capture@gmail.com
+
+Verification code
+Continue
+
+Didn’t receive a code?
+Resend code in 59s
