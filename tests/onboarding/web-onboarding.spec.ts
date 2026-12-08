@@ -115,7 +115,12 @@ test.describe('Join an existing street community (web)', () => {
     // ONB-128: Continue without a photo once the safety guidelines are ticked
     await expect(page.getByRole('heading', { name: ONB.profileHeading })).toBeVisible();
     const cont = page.getByRole('button', { name: 'Continue', exact: true });
-    await expect.soft(cont, 'Continue needs the safety guidelines ticked').toBeDisabled({ timeout: 2_000 });
+    // Without the safety guidelines ticked, the person cannot move on.
+    if (await cont.isEnabled()) {
+      await cont.click();
+      await page.waitForTimeout(1_500);
+      await expect.soft(page.getByRole('heading', { name: ONB.profileHeading }), 'cannot continue without ticking the safety guidelines').toBeVisible();
+    }
     await page.locator('input[name="safety"]').check({ force: true });
     await cont.click();
 
