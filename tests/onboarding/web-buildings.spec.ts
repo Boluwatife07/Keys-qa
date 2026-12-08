@@ -38,8 +38,9 @@ const today = () => Math.floor((Date.now() - Date.UTC(new Date().getUTCFullYear(
 function madeUpName(kind: 'dev' | 'building') {
   const c = 'bdfgklmnprstvz', v = 'aeiou';
   const r = (s: string) => s[Math.floor(Math.random() * s.length)];
-  const word = (r(c) + r(v) + r(c) + r(v) + r(c)).replace(/^./, (x) => x.toUpperCase());
-  return `${word} ${kind === 'dev' ? 'Gardens' : 'Court'}`;
+  const word = () => (r(c) + r(v) + r(c) + r(v) + r(c)).replace(/^./, (x) => x.toUpperCase());
+  // Two made-up words: a common word like "Gardens" would match other developments in the name check.
+  return `${word()} ${word()}${kind === 'dev' ? '' : ' Qa'}`;
 }
 
 async function toDevelopmentName(page: Page, street: string, tag: string) {
@@ -128,9 +129,13 @@ test.describe('Create a development with a building (web)', () => {
     await nameBox(page).fill(devName);
     await proceed(page).click();
     // A similar name nearby is possible (made-up names are random): go ahead with creation.
+    await page.waitForURL(/development\/(streets|name-check)/, { timeout: 15_000 });
     if (page.url().includes('name-check')) {
+      console.log('NAME CHECK shown for a made-up name: continuing with creation');
       await page.getByRole('button', { name: 'Continue with creation' }).click();
-      await page.getByRole('button', { name: 'Create new development' }).click();
+      const confirm = page.getByRole('button', { name: 'Create new development' }).or(page.getByRole('link', { name: 'Create new development' })).first();
+      await expect(confirm).toBeVisible();
+      await confirm.click();
     }
 
     // ONB-100: Shape the development: own street ticked and locked
@@ -194,12 +199,12 @@ test.describe('Buildings in an existing community (web)', () => {
     await expect(page.getByRole('heading', { name: /Pick your building/i })).toBeVisible({ timeout: 15_000 });
     const options = page.locator('input[type=radio]');
     await expect(options.first()).toBeVisible();
-    const names = (await page.locator('label').allTextContents()).map((t) => t.trim()).filter(Boolean);
+    const names = (await page.locator('label:visible').allTextContents()).map((t) => t.replace(/^Building/, '').trim()).filter(Boolean);
     console.log(`BUILDINGS: ${JSON.stringify(names.slice(0, 10))}`);
     const existing = names[0];
 
     // ONB-109: "not listed" opens Name your building. ONB-111: an existing name on this street is refused.
-    await page.getByRole('link', { name: /not listed/i }).or(page.getByRole('button', { name: /not listed/i })).first().click();
+    await page.getByRole('link', { name: /(isn.t|not) listed/i }).first().click();
     await expect(page.getByRole('heading', { name: 'Name your building' })).toBeVisible();
     await page.locator('input[name="name"]').fill(existing.toLowerCase());
     await page.getByRole('button', { name: 'Create building' }).click();
@@ -207,12 +212,11 @@ test.describe('Buildings in an existing community (web)', () => {
     await expect(page.getByRole('heading', { name: 'Name your building' })).toBeVisible();
 
     // Back to the list and join the first building
-    await page.getByRole('link', { name: /Back/ }).first().click();
-    if (!(await page.getByRole('heading', { name: /Pick your building/i }).isVisible().catch(() => false))) {
-      await chooseHomeType(page, 'Building');
-    }
+    await page.getByRole('link', { name: /Back to the type of home/ }).click();
+    await chooseHomeType(page, 'Building');
+    await expect(page.getByRole('heading', { name: /Pick your building/i })).toBeVisible({ timeout: 15_000 });
     await options.first().check({ force: true });
-    await page.getByRole('button', { name: /^Join/ }).click();
+    await page.getByRole('button', { name: 'Join building' }).click();
     await expect(page.getByRole('heading', { name: /^Welcome to/ })).toBeVisible({ timeout: 15_000 });
     await finishQuickly(page);
   });
