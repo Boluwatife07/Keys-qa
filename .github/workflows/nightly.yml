@@ -15,6 +15,9 @@ on:
         type: string
         default: ''
 
+permissions:
+  contents: write # lets explore runs save captured screens to a branch
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -49,6 +52,21 @@ jobs:
           ONLY: ${{ inputs.only || '' }}
         run: |
           if [ -n "$ONLY" ]; then npx playwright test --grep "$ONLY"; else npx playwright test; fi
+
+      - name: Save captured screens to a branch (explore mode)
+        if: always() && inputs.mode == 'explore'
+        run: |
+          if [ -d screens ] && [ "$(ls -A screens)" ]; then
+            git config --global --add safe.directory "$GITHUB_WORKSPACE"
+            git config user.name "keys-qa bot"
+            git config user.email "keys-qa@users.noreply.github.com"
+            BR="screens-${{ github.run_id }}"
+            git checkout -b "$BR"
+            git add -f screens
+            git commit -q -m "Captured screens from run ${{ github.run_id }}"
+            git push -q origin "$BR"
+            echo "Screens saved to branch $BR"
+          fi
 
       - name: Write summary
         if: always()
