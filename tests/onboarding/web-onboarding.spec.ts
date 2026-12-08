@@ -128,7 +128,8 @@ test.describe('Join an existing street community (web)', () => {
     await expect.soft(page.getByText(/Link copied/i), '"Link copied" shows').toBeVisible();
     const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
     expect.soft(clip, 'copied message includes the community code').toContain(code);
-    await page.getByRole('link', { name: 'Skip', exact: true }).click();
+    // After copying, "Skip" becomes "Continue".
+    await page.getByRole('link', { name: /^(Skip|Continue)$/ }).click();
 
     // ONB-143: welcome post prompt over Home
     await expect(page).toHaveURL(/\/home\/feed/);

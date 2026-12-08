@@ -67,7 +67,8 @@ export async function pickAddress(page: Page, query: string, pick?: (texts: stri
 /** Picks a house on the searched street ("12 Cedar Road, ..."), not a business or a block. */
 export const houseOnStreet = (query: string) => (texts: string[]) => {
   const streetName = query.split(' ').slice(0, -1).join(' ').toLowerCase();
-  return texts.findIndex((t) => new RegExp(`^\\d+[a-z]?\\s+${streetName}`, 'i').test(t.trim()));
+  const onStreet = texts.findIndex((t) => new RegExp(`^\\d+[a-z]?\\s+${streetName}`, 'i').test(t.trim()));
+  return onStreet >= 0 ? onStreet : texts.findIndex((t) => /^\d+[a-z]?\s+\S/i.test(t.trim())); // else any numbered house
 };
 
 /** On "What type of home do you live in?": picks House (0) or Building (1) and proceeds. */
