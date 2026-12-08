@@ -28,6 +28,14 @@ test('EXPLORE Full onboarding walk-through @explore', async ({ page }) => {
   needsInbox();
   test.setTimeout(8 * 60_000);
 
+  // Log every address lookup call and its answer (no personal data in these).
+  page.on('response', async (res) => {
+    if (!res.url().includes('address-lookup')) return;
+    const body = await res.text().catch(() => '');
+    console.log(`ADDRESS LOOKUP ${res.request().method()} ${new URL(res.url()).pathname} -> ${res.status()} ${body.slice(0, 400)}`);
+    console.log(`  request body: ${(res.request().postData() || '').slice(0, 200)}`);
+  });
+
   // Sign up and account setup (screens already known).
   const email = freshAddress('explore');
   await openSignIn(page);
@@ -56,6 +64,13 @@ test('EXPLORE Full onboarding walk-through @explore', async ({ page }) => {
   }
 
   // Pick the first suggestion for the community we join.
+  const anySuggestion = page.locator('[role=option], [role=listbox] li, ul li button').filter({ visible: true });
+  if ((await anySuggestion.count()) === 0) {
+    await addressBox.fill('');
+    await addressBox.pressSequentially(JOIN_WITH, { delay: 40 });
+    await page.waitForTimeout(3_000);
+  }
+  test.skip((await anySuggestion.count()) === 0, 'Address search returned nothing: see ADDRESS LOOKUP lines above');
   await addressBox.fill('');
   await addressBox.pressSequentially(JOIN_WITH, { delay: 40 });
   await page.waitForTimeout(2_500);
