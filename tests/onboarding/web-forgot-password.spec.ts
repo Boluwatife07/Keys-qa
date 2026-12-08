@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { AUTH, logIn, loginButton, openSignIn, passwordField, submitEmail } from '../helpers/auth';
+import { AUTH, logIn, loginButton, openSignIn, passwordField, requestSignUpCode, submitEmail } from '../helpers/auth';
 import { logScreenOnFailure } from '../helpers/diagnostics';
 import { mailText, needsInbox, resetAccountAddress, waitForCode, waitForEmail } from '../helpers/inbox';
 
@@ -123,9 +123,7 @@ test.describe('One-off setup', () => {
     test.setTimeout(3 * 60_000);
     const email = resetAccountAddress();
     await openSignIn(page);
-    const since = new Date();
-    await submitEmail(page, email);
-    await expect(page, 'account must not exist yet').toHaveURL(new RegExp(`${AUTH.verifyPath}$`));
+    const since = await requestSignUpCode(page, email);
     await page.locator('input[name="code"]').fill(await waitForCode(email, since));
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByRole('heading', { name: AUTH.accountSetupHeading })).toBeVisible();

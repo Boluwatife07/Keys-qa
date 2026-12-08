@@ -1,5 +1,5 @@
 import { expect, Page } from '@playwright/test';
-import { AUTH, openSignIn, submitEmail } from './auth';
+import { AUTH, openSignIn, requestSignUpCode } from './auth';
 import { freshAddress, waitForCode } from './inbox';
 
 /** Screens and text seen on the live dev web app (explorer run, 8 Dec 2026). */
@@ -34,9 +34,7 @@ export const addressBox = (page: Page) => page.getByPlaceholder('Start typing yo
 export async function signUpToAddress(page: Page, tag: string, firstName = 'Qa', lastName = 'Nightly') {
   const email = freshAddress(tag);
   await openSignIn(page);
-  const since = new Date();
-  await submitEmail(page, email);
-  await expect(page).toHaveURL(new RegExp(`${AUTH.verifyPath}$`), { timeout: 15_000 });
+  const since = await requestSignUpCode(page, email);
   await page.locator('input[name="code"]').fill(await waitForCode(email, since));
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('heading', { name: AUTH.accountSetupHeading })).toBeVisible();

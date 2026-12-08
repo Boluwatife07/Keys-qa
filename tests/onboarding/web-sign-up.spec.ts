@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { AUTH, openSignIn, submitEmail } from '../helpers/auth';
+import { AUTH, openSignIn, requestSignUpCode } from '../helpers/auth';
 import { logScreenOnFailure } from '../helpers/diagnostics';
 import { freshAddress, mailText, needsInbox, waitForCode, waitForEmail } from '../helpers/inbox';
 
@@ -22,12 +22,7 @@ const codeContinue = (page: Page) => page.getByRole('button', { name: 'Continue'
 async function startSignUp(page: Page, tag: string) {
   const email = freshAddress(tag);
   await openSignIn(page);
-  const since = new Date();
-  await submitEmail(page, email);
-  await expect(page, 'sign-up should move on to Verify email (if it did not, the screen below shows why)').toHaveURL(
-    new RegExp(`${AUTH.verifyPath}$`),
-    { timeout: 15_000 },
-  );
+  const since = await requestSignUpCode(page, email);
   return { email, since };
 }
 

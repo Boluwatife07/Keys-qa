@@ -81,3 +81,50 @@ export async function logOut(page: Page) {
   await confirm.click();
   await expect(page.getByRole('heading', { name: AUTH.signInHeading })).toBeVisible({ timeout: 20_000 });
 }
+
+/**
+ * KEYS limits how many sign-up codes can be asked for in a few minutes ("Too many attempts").
+ * Every new sign-up goes through here: sign-ups are spaced at least SIGNUP_GAP apart across the run,
+ * and if the limit still shows, it waits and tries again (the test's time limit is extended to match).
+ */
+const SIGNUP_GAP_MS = Number(process.env.KEYS_SIGNUP_GAP_MS || 45_000);
+const LIMIT_WAIT_MS = 150_000;
+const STAMP = require('path').join(require('os').tmpdir(), `keys-qa-last-signup-${process.env.GITHUB_RUN_ID || 'local'}`);
+
+async function waitForSignupSlot() {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const fs = require('fs') as typeof import('fs');
+  for (;;) {
+    const last = fs.existsSync(STAMP) ? Number(fs.readFileSync(STAMP, 'utf8')) || 0 : 0;
+    const wait = last + SIGNUP_GAP_MS - Date.now();
+    if (wait <= 0) break;
+    await new Promise((r) => setTimeout(r, Math.min(wait, 5_000)));
+  }
+  fs.writeFileSync(STAMP, String(Date.now()));
+}
+
+/** Types a NEW email on the sign-in screen and waits for Verify email. Returns when the code was asked for. */
+export async function requestSignUpCode(page: Page, email: string): Promise<Date> {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    await waitForSignupSlot();
+    if (!page.url().endsWith(AUTH.signInPath)) await openSignIn(page);
+    const since = new Date();
+    await submitEmail(page, email);
+    const verify = page.waitForURL(new RegExp(`${AUTH.verifyPath}$`), { timeout: 15_000 }).then(() => 'verify').catch(() => 'stuck');
+    const limited = page.getByText(/Too many attempts/i).waitFor({ timeout: 15_000 }).then(() => 'limited').catch(() => 'stuck');
+    const outcome = await Promise.race([verify, limited]);
+    if (outcome === 'verify' || page.url().endsWith(AUTH.verifyPath)) return since;
+    if (outcome === 'limited') {
+      console.log(`SIGN-UP LIMIT hit (attempt ${attempt}); waiting ${LIMIT_WAIT_MS / 1000}s`);
+      test.info().setTimeout(test.info().timeout + LIMIT_WAIT_MS + 30_000);
+      await page.waitForTimeout(LIMIT_WAIT_MS);
+      await openSignIn(page);
+      continue;
+    }
+    break;
+  }
+  await expect(page, 'sign-up should move on to Verify email (if it did not, the screen below shows why)').toHaveURL(
+    new RegExp(`${AUTH.verifyPath}$`),
+  );
+  return new Date();
+}

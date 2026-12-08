@@ -21,7 +21,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
     # Microsoft's Playwright image: browsers already installed, nothing to download.
     # Keep the version in step with @playwright/test in package.json.
     container:

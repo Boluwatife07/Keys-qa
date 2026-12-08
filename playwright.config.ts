@@ -15,7 +15,8 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
-  workers: 2,
+  // One test at a time: KEYS limits sign-ups per few minutes, and sign-ups are spaced out (helpers/auth.ts).
+  workers: 1,
   // No retries: a retry signs up more accounts and creates more communities on dev,
   // and every failure is logged with the screen, so flaky ones are easy to spot.
   retries: 0,
