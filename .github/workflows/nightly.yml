@@ -31,9 +31,14 @@ jobs:
           node-version: 22
 
       - name: Install
+        timeout-minutes: 15
         run: |
           npm install
-          npx playwright install --with-deps chromium firefox webkit
+          # Browser download sometimes stalls on GitHub's side: give each try 5 minutes, up to 3 tries.
+          for i in 1 2 3; do
+            timeout 300 npx playwright install --with-deps chromium firefox webkit && break
+            echo "Browser install attempt $i failed, retrying"
+          done
 
       - name: Run tests
         run: npx playwright test
