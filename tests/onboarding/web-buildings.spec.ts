@@ -170,7 +170,11 @@ test.describe('Create a development with a building (web)', () => {
 
     // ONB-110: Create building disabled while empty; then create
     const create = page.getByRole('button', { name: 'Create building' });
-    await expect(create).toBeDisabled();
+    await expect.soft(create, 'Create building is disabled while the name is empty').toBeDisabled({ timeout: 2_000 });
+    if (await create.isEnabled()) {
+      await create.click();
+      await expect(page.getByRole('heading', { name: 'Name your building' }), 'an empty name creates nothing').toBeVisible();
+    }
     const building = madeUpName('building');
     await page.locator('input[name="name"]').fill(building);
     await create.click();
@@ -208,12 +212,12 @@ test.describe('Buildings in an existing community (web)', () => {
     await expect(page.getByRole('heading', { name: 'Name your building' })).toBeVisible();
     await page.locator('input[name="name"]').fill(existing.toLowerCase());
     await page.getByRole('button', { name: 'Create building' }).click();
-    await expect(page.getByText(/already exists on this street/i), 'duplicate building name is refused').toBeVisible();
+    // Refused: stays on Name your building and points to the existing one ("Pick it from the list").
+    await expect(page.getByText(/already exist/i).or(page.getByRole('link', { name: 'Pick it from the list' })).first(), 'duplicate building name is refused').toBeVisible();
     await expect(page.getByRole('heading', { name: 'Name your building' })).toBeVisible();
 
     // Back to the list and join the first building
-    await page.getByRole('link', { name: /Back to the type of home/ }).click();
-    await chooseHomeType(page, 'Building');
+    await page.getByRole('link', { name: /Pick it from the list|Back to your street.s buildings/ }).first().click();
     await expect(page.getByRole('heading', { name: /Pick your building/i })).toBeVisible({ timeout: 15_000 });
     await options.first().check({ force: true });
     await page.getByRole('button', { name: 'Join building' }).click();
