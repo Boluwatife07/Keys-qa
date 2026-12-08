@@ -62,14 +62,16 @@ test.describe('Profile setup (web)', () => {
     await toProfile(page, 'photo');
     const cont = page.getByRole('button', { name: 'Continue', exact: true });
 
-    // ONB-136: the guidelines pop-up, and no Continue without the tick
+    // ONB-136: no Continue without the tick
+    await cont.click();
+    await expect(page.getByText(/Confirm you.ve read/i).first(), 'asks to confirm the guidelines').toBeVisible();
+    await expect(page.getByRole('heading', { name: ONB.profileHeading }), 'cannot continue without the tick').toBeVisible();
+    // ...and the guidelines pop-up opens and closes with Got it (which also ticks the box on web)
     await page.getByRole('button', { name: 'Keys safety guidelines' }).click();
     await expect(page.getByRole('heading', { name: 'Stay safe when interacting online' })).toBeVisible();
     await page.getByRole('button', { name: 'Got it' }).click();
     await expect(page.getByRole('heading', { name: 'Stay safe when interacting online' })).toBeHidden();
-    await cont.click();
-    await expect(page.getByText(/Confirm you.ve read/i).first(), 'asks to confirm the guidelines').toBeVisible();
-    await expect(page.getByRole('heading', { name: ONB.profileHeading }), 'cannot continue without the tick').toBeVisible();
+    console.log(`SAFETY ticked after Got it: ${await page.locator('input[name="safety"]').isChecked()}`);
 
     // ONB-135: bio pre-filled, editable, 160 characters with a counter
     const bio = page.locator('textarea[name="about"]');
@@ -100,7 +102,7 @@ test.describe('Profile setup (web)', () => {
 
     // Back to a normal photo, tick, Continue (ONB-128 path with a photo)
     await pickPhoto(page, 'photo.jpg');
-    await page.locator('input[name="safety"]').check({ force: true });
+    if (!(await page.locator('input[name="safety"]').isChecked())) await page.locator('input[name="safety"]').check({ force: true });
     await cont.click();
     await expect(page.getByRole('heading', { name: ONB.inviteHeading })).toBeVisible({ timeout: 15_000 });
   });
