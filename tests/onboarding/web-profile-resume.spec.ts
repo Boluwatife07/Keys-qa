@@ -68,7 +68,7 @@ test.describe('Profile setup (web)', () => {
     await page.getByRole('button', { name: 'Got it' }).click();
     await expect(page.getByRole('heading', { name: 'Stay safe when interacting online' })).toBeHidden();
     await cont.click();
-    await expect(page.getByText(/safety guidelines/i).filter({ hasNotText: /^Keys safety guidelines$/ }).first(), 'asks to confirm the guidelines').toBeVisible();
+    await expect(page.getByText(/Confirm you.ve read/i).first(), 'asks to confirm the guidelines').toBeVisible();
     await expect(page.getByRole('heading', { name: ONB.profileHeading }), 'cannot continue without the tick').toBeVisible();
 
     // ONB-135: bio pre-filled, editable, 160 characters with a counter
@@ -139,6 +139,8 @@ test.describe('Stopping part-way and coming back (web)', () => {
     await page.getByRole('link', { name: 'Back to your address' }).click();
     await expect(page.getByRole('button', { name: 'Clear home address' }), 'picked address is still filled in').toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('heading', { name: ONB.pickCommunityHeading })).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(800);
     await page.locator('input[name="communityId"]').first().check({ force: true });
     await page.getByRole('button', { name: /^Join/ }).click();
     await expect(page.getByRole('heading', { name: ONB.homeTypeHeading })).toBeVisible({ timeout: 15_000 });
