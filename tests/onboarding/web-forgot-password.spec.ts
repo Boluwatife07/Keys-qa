@@ -39,10 +39,15 @@ async function resetTo(page: Page, email: string, newPassword: string, checkErro
 
   const code_ = page.locator('input[name="code"]').or(page.getByRole('textbox')).first();
   if (checkErrors) {
-    // ONB-061: wrong code
+    // ONB-061: wrong code is refused on the code screen
     await code_.fill('000001');
     await page.getByRole('button', { name: /continue|verify/i }).click();
-    await expect(page.getByText(/Invalid verification code/i)).toBeVisible();
+    await expect.soft(page.getByText(/Invalid verification code/i), 'wrong reset code is refused on the code screen').toBeVisible();
+    if (page.url().includes('/new-password')) {
+      // The wrong code was let through: go back and use the real one.
+      await page.getByRole('link', { name: 'Back' }).click();
+      await expect(code_).toBeVisible();
+    }
   }
   await code_.fill(code);
   await page.getByRole('button', { name: /continue|verify/i }).click();

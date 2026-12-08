@@ -130,8 +130,8 @@ test.describe('Account setup (web)', () => {
     const f = setup(page);
     for (const field of [f.firstName, f.lastName, f.password, f.confirm]) await expect(field).toBeVisible();
 
-    // ONB-037: rules tick off as the password grows (8+, upper, lower, number, special)
-    for (const rule of [/8.*characters/i, /uppercase/i, /lowercase/i, /number/i, /special/i]) {
+    // ONB-037: password rules shown (web lists upper- and lower-case as one rule)
+    for (const rule of [/at least 8 characters/i, /upper.*lower/i, /at least one number/i, /special character/i]) {
       await expect(page.getByText(rule).first(), `password rule ${rule} is shown`).toBeVisible();
     }
 
