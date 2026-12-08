@@ -8,6 +8,7 @@ import {
   finishQuickly,
   ONB,
   PASSWORD,
+  houseOnStreet,
   pickAddress,
   signUpToAddress,
   suggestions,
@@ -186,7 +187,7 @@ test.describe('Create a street community (web)', () => {
     test.setTimeout(5 * 60_000);
     await signUpToAddress(page, 'pioneer', 'Qa', 'Pioneer');
     const street = streetForToday();
-    const picked = await pickAddress(page, street);
+    const picked = await pickAddress(page, street, houseOnStreet(street));
     console.log(`CREATE STREET: searched "${street}", picked "${picked}"`);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
 

@@ -56,9 +56,19 @@ export async function pickAddress(page: Page, query: string, pick?: (texts: stri
   await expect(suggestions(page).first(), `address suggestions for "${query}"`).toBeVisible({ timeout: 15_000 });
   const texts = (await suggestions(page).allTextContents()).map((t) => t.trim());
   const index = pick ? Math.max(0, pick(texts)) : 0;
+  // Picking loads the full address (and a map) before Continue works: wait for it.
+  const details = page.waitForResponse((r) => /\/address-lookup\/[^/?]+/.test(r.url()) && r.request().method() === 'GET', { timeout: 15_000 });
   await suggestions(page).nth(index).click();
+  await details;
+  await page.waitForTimeout(800);
   return texts[index];
 }
+
+/** Picks a house on the searched street ("12 Cedar Road, ..."), not a business or a block. */
+export const houseOnStreet = (query: string) => (texts: string[]) => {
+  const streetName = query.split(' ').slice(0, -1).join(' ').toLowerCase();
+  return texts.findIndex((t) => new RegExp(`^\\d+[a-z]?\\s+${streetName}`, 'i').test(t.trim()));
+};
 
 /** On "What type of home do you live in?": picks House (0) or Building (1) and proceeds. */
 export async function chooseHomeType(page: Page, which: 'House' | 'Building') {
