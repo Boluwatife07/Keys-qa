@@ -37,7 +37,7 @@ async function resetTo(page: Page, email: string, newPassword: string, checkErro
   const mail = await waitForEmail(email, since);
   const code = mailText(mail).match(/\b(\d{6})\b/)![1];
 
-  const code_ = page.locator('input[name="code"]').or(page.getByRole('textbox')).first();
+  const code_ = page.locator('input[name="code"]:visible');
   if (checkErrors) {
     // ONB-061: wrong code is refused on the code screen
     await code_.fill('000001');

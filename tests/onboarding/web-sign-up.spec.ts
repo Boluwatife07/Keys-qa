@@ -141,7 +141,12 @@ test.describe('Account setup (web)', () => {
     for (const weak of ['Keys!2a', 'keys!2026', 'KEYS!2026', 'Keys!abcd', 'Keys2026a']) {
       await f.password.fill(weak);
       await f.confirm.fill(weak);
-      await expect(f.continueButton, `"${weak}" is refused`).toBeDisabled();
+      // Test case says Continue stays disabled; at minimum the account must not be created.
+      await expect.soft(f.continueButton, `Continue is disabled for "${weak}"`).toBeDisabled({ timeout: 2_000 });
+      if (await f.continueButton.isEnabled()) {
+        await f.continueButton.click();
+        await expect(page.getByRole('heading', { name: AUTH.accountSetupHeading }), `"${weak}" does not create the account`).toBeVisible();
+      }
     }
 
     // ONB-040: mismatched passwords
