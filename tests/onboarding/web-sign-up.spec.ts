@@ -159,11 +159,11 @@ test.describe('Account setup (web)', () => {
     await f.confirm.fill('Keys!2026a');
     await f.firstName.fill('');
     if (await f.continueButton.isEnabled()) await f.continueButton.click();
-    await expect(page.getByText('Add a first name')).toBeVisible();
+    await expect(page.getByText(/^(Add a|Enter your) first name$/)).toBeVisible(); // web shows "Enter your first name"
     await f.firstName.fill('Qa');
     await f.lastName.fill('');
     if (await f.continueButton.isEnabled()) await f.continueButton.click();
-    await expect(page.getByText('Add a last name')).toBeVisible();
+    await expect(page.getByText(/^(Add a|Enter your) last name$/)).toBeVisible();
 
     // ONB-033: valid details create the account
     await f.lastName.fill('Nightly');
