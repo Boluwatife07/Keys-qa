@@ -105,6 +105,8 @@ async function waitForSignupSlot() {
 
 /** Types a NEW email on the sign-in screen and waits for Verify email. Returns when the code was asked for. */
 export async function requestSignUpCode(page: Page, email: string): Promise<Date> {
+  // Waiting for a sign-up slot and for the code email both take time: extend this test's limit.
+  test.info().setTimeout(test.info().timeout + SIGNUP_GAP_MS + 200_000);
   for (let attempt = 1; attempt <= 4; attempt++) {
     await waitForSignupSlot();
     if (!page.url().endsWith(AUTH.signInPath)) await openSignIn(page);

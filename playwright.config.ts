@@ -12,7 +12,8 @@ const mode = process.env.RUN_MODE || (process.env.RUN_SETUP === 'true' ? 'setup'
  */
 export default defineConfig({
   testDir: './tests',
-  timeout: 45_000,
+  // Sign-ups wait their turn and code emails can take a few minutes: allow 5 minutes per test.
+  timeout: 300_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
   // One test at a time: KEYS limits sign-ups per few minutes, and sign-ups are spaced out (helpers/auth.ts).

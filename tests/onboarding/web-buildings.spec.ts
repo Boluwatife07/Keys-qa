@@ -87,7 +87,8 @@ test.describe('Development name check (web)', () => {
     }
 
     // ONB-093: similar names show the name-check list
-    for (const similar of ['The Riverside Quarter Estate', 'Riverside-Quarter', 'Riverside Quartr']) {
+    // Names that are similar to "Riverside Quarter" but never created by any test.
+    for (const similar of ['Riverside Quarter Park', 'Riverside-Quarter', 'Riverside Quartr']) {
       if (!page.url().endsWith(DEV.namePath)) await page.getByRole('link', { name: /Back to the development.s name/ }).click();
       await nameBox(page).fill(similar);
       await proceed(page).click();

@@ -201,8 +201,11 @@ test('CAPTURE B Pioneer: street community and development screens @explore', asy
   await page.goBack();
   await page.getByRole('button', { name: 'Continue with creation' }).click();
   await snap(page, 'development-are-you-sure');
-  const create = page.getByRole('button', { name: 'Create new development' }).or(page.getByRole('link', { name: 'Create new development' })).first();
-  await create.click();
+  // Don't create a development with a Riverside-like name (it would block the name-check test): go back and use a made-up name.
+  await page.getByRole('button', { name: 'Go back' }).or(page.getByRole('link', { name: 'Go back' })).first().click();
+  await page.getByRole('link', { name: /Back to the development.s name/ }).click();
+  await page.locator('input[name="name"]').fill(`Zapek Morvol ${Date.now() % 10000}`);
+  await page.getByRole('button', { name: 'Proceed' }).click();
   await page.waitForTimeout(3_000);
   await snap(page, 'shape-development');
   const boxes = page.getByRole('checkbox');
