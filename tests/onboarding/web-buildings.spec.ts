@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { logScreenOnFailure } from '../helpers/diagnostics';
 import { needsInbox } from '../helpers/inbox';
+import { parkedAtAddress } from '../helpers/pool';
 import { chooseHomeType, finishQuickly, houseOnStreet, ONB, pickAddress, signUpToAddress } from '../helpers/onboarding';
 
 /**
@@ -10,6 +11,7 @@ import { chooseHomeType, finishQuickly, houseOnStreet, ONB, pickAddress, signUpT
  * Test data (dev): the seeded development "Riverside Quarter" (Leeds LS10) is used for the name check;
  * nothing is ever joined to it. Joining buildings uses "Elmhurst Road Neighbours" (Reading).
  * New developments use a different real street each day and a made-up name.
+ * The name check uses a parked account (no code email); the tests that create or join run on Mondays.
  */
 
 logScreenOnFailure();
@@ -43,8 +45,10 @@ function madeUpName(kind: 'dev' | 'building') {
   return `${word()} ${word()}${kind === 'dev' ? '' : ' Qa'}`;
 }
 
-async function toDevelopmentName(page: Page, street: string, tag: string) {
-  await signUpToAddress(page, tag, 'Qa', 'Developer');
+/** Gets to "Name your development". `tag` signs up a new account; without it the parked account is used. */
+async function toDevelopmentName(page: Page, street: string, tag?: string) {
+  if (tag) await signUpToAddress(page, tag, 'Qa', 'Developer');
+  else await parkedAtAddress(page);
   const picked = await pickAddress(page, street, houseOnStreet(street));
   console.log(`STREET: searched "${street}", picked "${picked}"`);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -67,7 +71,7 @@ test.describe('Development name check (web)', () => {
 
   test('ONB-091 ONB-092 ONB-093 ONB-096 ONB-097 ONB-098 Name rules: empty, exact match blocked, similar names listed (nothing created)', async ({ page }) => {
     test.setTimeout(4 * 60_000);
-    await toDevelopmentName(page, NAME_CHECK_STREETS[today() % NAME_CHECK_STREETS.length], 'devname');
+    await toDevelopmentName(page, NAME_CHECK_STREETS[today() % NAME_CHECK_STREETS.length]); // parked account: nothing is created
 
     // ONB-091: empty name
     await nameBox(page).fill('');
@@ -122,7 +126,7 @@ test.describe('Development name check (web)', () => {
 test.describe('Create a development with a building (web)', () => {
   test.beforeEach(() => needsInbox());
 
-  test('E2E-03 (email) ONB-100 ONB-101 ONB-103 ONB-108 ONB-110 ONB-114 Pioneer creates a development with 5 streets and a building', async ({ page }) => {
+  test('E2E-03 (email) ONB-100 ONB-101 ONB-103 ONB-108 ONB-110 ONB-114 Pioneer creates a development with 5 streets and a building @journey-a', async ({ page }) => {
     test.setTimeout(5 * 60_000);
     const street = CREATE_DEV_STREETS[today() % CREATE_DEV_STREETS.length];
     await toDevelopmentName(page, street, 'devnew');
@@ -189,7 +193,7 @@ test.describe('Create a development with a building (web)', () => {
 test.describe('Buildings in an existing community (web)', () => {
   test.beforeEach(() => needsInbox());
 
-  test('ONB-107 ONB-109 ONB-111 Pick your building lists buildings; duplicate name refused; join a building', async ({ page }) => {
+  test('ONB-107 ONB-109 ONB-111 Pick your building lists buildings; duplicate name refused; join a building @journey-a', async ({ page }) => {
     test.setTimeout(4 * 60_000);
     await signUpToAddress(page, 'bldjoin', 'Qa', 'Resident');
     await pickAddress(page, ONB.joinStreet);

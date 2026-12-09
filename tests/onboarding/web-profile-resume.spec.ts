@@ -5,11 +5,13 @@ import { logScreenOnFailure } from '../helpers/diagnostics';
 import { needsInbox } from '../helpers/inbox';
 import { bigPng } from '../helpers/images';
 import { chooseHomeType, ONB, PASSWORD, pickAddress, signUpToAddress, walkTour } from '../helpers/onboarding';
+import { parkedAtProfile } from '../helpers/pool';
 
 /**
  * Onboarding tab, web: profile setup (photo, bio, safety guidelines: ONB-128, ONB-132 to ONB-136)
  * and stopping part-way then coming back (ONB-161 to ONB-165, ONB-171, ONB-175).
  * Screens learned from the explorer run on 8 Dec.
+ * The profile test uses an account parked on profile setup (no code email); the resume test runs on Thursdays.
  */
 
 logScreenOnFailure();
@@ -17,21 +19,6 @@ logScreenOnFailure();
 const FIX = path.join(__dirname, '..', 'fixtures');
 const TYPE_ERROR = /Choose a JPG or PNG image|isn.t supported|not supported/i;
 const TOO_LARGE = /too large/i;
-
-/** Joins Elmhurst Road Neighbours as a house and stops on profile setup. */
-async function toProfile(page: Page, tag: string) {
-  const email = await signUpToAddress(page, tag, 'Qa', 'Profile');
-  await pickAddress(page, ONB.joinStreet);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: ONB.pickCommunityHeading })).toBeVisible({ timeout: 15_000 });
-  await page.locator('input[name="communityId"]').first().check({ force: true });
-  await page.getByRole('button', { name: /^Join/ }).click();
-  await chooseHomeType(page, 'House');
-  await page.getByRole('link', { name: 'Enter community' }).click();
-  await page.getByRole('link', { name: 'Skip for now' }).click();
-  await expect(page.getByRole('heading', { name: ONB.profileHeading })).toBeVisible();
-  return email;
-}
 
 const fileInput = (page: Page) => page.locator('input[type=file]');
 /** A picture preview on the profile screen (the chosen photo shown back). */
@@ -59,7 +46,7 @@ test.describe('Profile setup (web)', () => {
 
   test('ONB-136 ONB-135 ONB-132 ONB-134 ONB-133 ONB-128 Safety tick, bio, photos of every type and a 16 MB photo', async ({ page }) => {
     test.setTimeout(5 * 60_000);
-    await toProfile(page, 'photo');
+    await parkedAtProfile(page); // parked on profile setup: nothing here presses Continue
     const cont = page.getByRole('button', { name: 'Continue', exact: true });
 
     // ONB-136: no Continue without the tick
@@ -100,18 +87,18 @@ test.describe('Profile setup (web)', () => {
     const big = await pickPhoto(page, { name: 'big-photo.png', mimeType: 'image/png', buffer: bigPng(16) });
     expect.soft(big.sizeError, 'a 16 MB photo is shrunk and accepted').toBeFalsy();
 
-    // Back to a normal photo, tick, Continue (ONB-128 path with a photo)
+    // Back to a normal photo and tick: Continue is ready (not pressed, so the account stays parked here;
+    // E2E-01 presses Continue on Mondays)
     await pickPhoto(page, 'photo.jpg');
     if (!(await page.locator('input[name="safety"]').isChecked())) await page.locator('input[name="safety"]').check({ force: true });
-    await cont.click();
-    await expect(page.getByRole('heading', { name: ONB.inviteHeading })).toBeVisible({ timeout: 15_000 });
+    await expect(cont).toBeEnabled();
   });
 });
 
 test.describe('Stopping part-way and coming back (web)', () => {
   test.beforeEach(() => needsInbox());
 
-  test('ONB-163 ONB-165 ONB-171 ONB-161 ONB-162 ONB-175 Log in again at each step lands where the person stopped', async ({ page, browser }) => {
+  test('ONB-163 ONB-165 ONB-171 ONB-161 ONB-162 ONB-175 Log in again at each step lands where the person stopped @journey-b', async ({ page, browser }) => {
     test.setTimeout(6 * 60_000);
     const email = await signUpToAddress(page, 'resume', 'Qa', 'Resume');
 

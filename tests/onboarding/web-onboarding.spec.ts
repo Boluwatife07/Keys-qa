@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { AUTH, logIn, logOut } from '../helpers/auth';
 import { logScreenOnFailure } from '../helpers/diagnostics';
 import { needsInbox } from '../helpers/inbox';
+import { parkedAtAddress } from '../helpers/pool';
 import {
   addressBox,
   chooseHomeType,
@@ -18,7 +19,9 @@ import {
 /**
  * Onboarding tab, web: from the home address to Home (address, matching, create, home type,
  * completion, verify screen, profile, invite, welcome post, tour, Release 1 layout).
- * Screens learned from the explorer run on 8 Dec. Each test signs up its own new account.
+ * Screens learned from the explorer run on 8 Dec.
+ * Address-step tests use a parked account (no code email). The journeys that join or create
+ * something sign up a new account and run on Mondays (@journey-a).
  *
  * Test data: joins the seeded "Elmhurst Road Neighbours" (Elmhurst Road, Reading).
  * Create tests use a different real street each day (dev only).
@@ -46,7 +49,7 @@ test.describe('Home address (web)', () => {
 
   test('ONB-066 ONB-067 ONB-068 Suggestions while typing; an address must be picked; nonsense finds nothing', async ({ page }) => {
     test.setTimeout(3 * 60_000);
-    await signUpToAddress(page, 'addr');
+    await parkedAtAddress(page);
     const cont = page.getByRole('button', { name: 'Continue', exact: true });
 
     // ONB-066
@@ -69,7 +72,7 @@ test.describe('Home address (web)', () => {
 
   test('ONB-086 Not my community: Residential street is greyed out on a street that has one', async ({ page }) => {
     test.setTimeout(3 * 60_000);
-    await signUpToAddress(page, 'notmine');
+    await parkedAtAddress(page);
     await pickAddress(page, ONB.joinStreet);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByRole('heading', { name: ONB.pickCommunityHeading })).toBeVisible({ timeout: 15_000 });
@@ -84,7 +87,7 @@ test.describe('Home address (web)', () => {
 test.describe('Join an existing street community (web)', () => {
   test.beforeEach(() => needsInbox());
 
-  test('E2E-01 ONB-081 ONB-106 ONB-115 ONB-117 ONB-118 ONB-128 ONB-138 ONB-143 ONB-144 ONB-149 ONB-150 New resident joins Elmhurst Road Neighbours and reaches Home', async ({ page, context }) => {
+  test('E2E-01 ONB-081 ONB-106 ONB-115 ONB-117 ONB-118 ONB-128 ONB-138 ONB-143 ONB-144 ONB-149 ONB-150 ONB-158 New resident joins Elmhurst Road Neighbours and reaches Home @journey-a', async ({ page, context }) => {
     test.setTimeout(6 * 60_000);
     const email = await signUpToAddress(page, 'e2e01');
 
@@ -158,23 +161,7 @@ test.describe('Join an existing street community (web)', () => {
     // The post is in the Feed
     await expect(page.getByText('Qa Nightly').first()).toBeVisible();
 
-    // Log out and back in: straight to Home, no prompt, no tour
-    await logOut(page);
-    await logIn(page, email, PASSWORD);
-    await expect(page).toHaveURL(/\/home\/feed/);
-    await expect(page.getByRole('button', { name: 'Post now' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
-  });
-
-  test('ONB-158 Release 1 layout on web: menu Home, Community, Chat, Profile; Home tabs Feed and Updates', async ({ page }) => {
-    test.setTimeout(4 * 60_000);
-    await signUpToAddress(page, 'layout');
-    await pickAddress(page, ONB.joinStreet);
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.locator('input[name="communityId"]').first().check({ force: true });
-    await page.getByRole('button', { name: /^Join/ }).click();
-    await chooseHomeType(page, 'House');
-    await finishQuickly(page);
+    // ONB-158: Release 1 layout on web: menu Home, Community, Chat, Profile; Home tabs Feed and Updates
     for (const hidden of ['Clubs', 'Services', 'Events']) {
       await expect.soft(page.getByRole('link', { name: hidden, exact: true }), `${hidden} is not in the menu`).toHaveCount(0);
     }
@@ -183,13 +170,20 @@ test.describe('Join an existing street community (web)', () => {
     }
     await expect.soft(page.getByText('News', { exact: true }), 'no News tab').toHaveCount(0);
     await expect.soft(page.getByText('Updates', { exact: true }).first(), 'Updates tab').toBeVisible();
+
+    // Log out and back in: straight to Home, no prompt, no tour
+    await logOut(page);
+    await logIn(page, email, PASSWORD);
+    await expect(page).toHaveURL(/\/home\/feed/);
+    await expect(page.getByRole('button', { name: 'Post now' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
   });
 });
 
 test.describe('Create a street community (web)', () => {
   test.beforeEach(() => needsInbox());
 
-  test('E2E-02 (part) ONB-085 ONB-087 ONB-114 Pioneer creates a street community on a new street', async ({ page }) => {
+  test('E2E-02 (part) ONB-085 ONB-087 ONB-114 Pioneer creates a street community on a new street @journey-a', async ({ page }) => {
     test.setTimeout(5 * 60_000);
     await signUpToAddress(page, 'pioneer', 'Qa', 'Pioneer');
     const street = streetForToday();

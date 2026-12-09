@@ -4,3 +4,4 @@ playwright-report/
 results/
 test-results/
 screens/
+.qa-state/

@@ -14,6 +14,25 @@ Every test title starts with its ID in the **KEYS Release 1 · Test Cases** work
 
 Sign-up tests use a real inbox: each test signs up with a new "+" address of the QA Gmail (`<inbox>+qa-<time>-<test>@gmail.com`) and reads the code from the email. Every address starts with `+qa-`, so test accounts on dev are easy to find and delete.
 
+## Keeping code emails down
+
+Dev stops sending emails after too many in a day, so the suite asks for as few sign-up codes as it can:
+
+- **Parked accounts.** Tests that only look at a step (address, code checks, development name check, profile photo and bio) share accounts parked on that step: `<inbox>+qa-pool-address@gmail.com` and `<inbox>+qa-pool-profile@gmail.com`. They are signed up once and after that log in with the password. If one has moved past its step, the test signs up a new account and says so in the log.
+- **Saved invite codes.** The two Elmhurst Road invite codes are kept between runs, so their members are only signed up when no codes are saved, or a saved code stops working.
+- **One sign-up for the sign-up checks.** The code email, code field, wrong code and account setup all use one sign-up.
+- **Groups by day:**
+
+| Group | When | Tests | Code emails |
+|---|---|---|---|
+| daily | every night | everything not tagged below | about 2 |
+| a (`@journey-a`) | Mondays | E2E-01 (with ONB-158), E2E-02, E2E-03, joining a building, resend code | about 6 |
+| b (`@journey-b`) | Thursdays | resume part-way (ONB-161 to 175), joining with a building code, five wrong codes | about 3 |
+
+So a normal night uses about 2 code emails, Mondays about 8 and Thursdays about 5. The first run after this change signs up the parked accounts and the two code members once (about 4 more).
+
+To count the emails the inbox got on a day: Run workflow, mode **explore**, only `Inbox count`.
+
 Tests that check a decision the app doesn't meet yet are expected to fail until it's fixed.
 
 ## Setup in GitHub (once)
@@ -52,6 +71,6 @@ npx playwright show-report
 
 ## Modes (Run workflow → mode)
 
-- **nightly**: all tests (also what runs every night)
+- **nightly**: the tests in the chosen groups (see above); the scheduled run picks the groups by day
 - **setup**: one-off test accounts (forgot-password account)
 - **explore**: signs up a fresh account and walks every onboarding screen, printing each screen in the run log. Used to learn new screens before writing tests.

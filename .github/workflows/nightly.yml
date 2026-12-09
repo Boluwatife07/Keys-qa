@@ -1,23 +1,23 @@
 name: Nightly KEYS web tests
 
 on:
-  # Two halves, 90 minutes apart: dev's email service stops sending after about 20 emails in a short
-  # time, and each half signs up fewer than 15 new accounts.
+  # One run a night. Every night runs the "daily" group (about 2 sign-up code emails).
+  # Mondays add group a (full journeys that join or create, about 6 more emails);
+  # Thursdays add group b (resume, building code, code lock, about 3 more).
   schedule:
-    - cron: '0 1 * * *' # part 1, 01:00 UTC = 02:00 Lagos: sign-in, sign-up, forgot password, profile, resume
-    - cron: '30 2 * * *' # part 2, 02:30 UTC = 03:30 Lagos: onboarding journey, buildings, developments, codes
+    - cron: '0 1 * * *' # 01:00 UTC = 02:00 Lagos
   workflow_dispatch: # "Run workflow" button for a run on demand
     inputs:
       mode:
-        description: 'What to run: nightly (all tests), setup (one-off test accounts) or explore (walk through screens and log them)'
+        description: 'What to run: nightly (tests), setup (one-off test accounts) or explore (walk through screens and log them)'
         type: choice
         options: [nightly, setup, explore]
         default: nightly
-      part:
-        description: 'Which half to run: all, 1 (sign-in, sign-up, password, profile, resume) or 2 (journey, buildings, codes). Running all at once can hit the dev email limit.'
+      groups:
+        description: 'Nightly groups: daily (about 2 code emails), a = Monday journeys (about 6), b = Thursday journeys (about 3). "daily,a,b" runs everything (about 11).'
         type: choice
-        options: [all, '1', '2']
-        default: all
+        options: [daily, 'daily,a', 'daily,b', 'daily,a,b', a, b]
+        default: daily
       only:
         description: 'Optional: run only tests whose title contains this text or ID (e.g. E2E-01 or ONB-0)'
         type: string
@@ -44,6 +44,8 @@ jobs:
       KEYS_INBOX_APP_PASSWORD: ${{ secrets.KEYS_INBOX_APP_PASSWORD }}
       KEYS_RESET_PASSWORD: ${{ secrets.KEYS_RESET_PASSWORD }}
       RUN_MODE: ${{ inputs.mode || 'nightly' }}
+      # Invite codes and similar, kept between runs so they don't need new sign-ups.
+      QA_STATE_DIR: .qa-state
     steps:
       - uses: actions/checkout@v4
 
@@ -55,18 +57,38 @@ jobs:
         timeout-minutes: 5
         run: npm ci || npm install
 
+      - name: Restore saved test data
+        uses: actions/cache/restore@v4
+        with:
+          path: .qa-state
+          key: qa-state-${{ github.run_id }}
+          restore-keys: qa-state-
+
       - name: Run tests
         env:
           ONLY: ${{ inputs.only || '' }}
-          PART: ${{ github.event.schedule == '0 1 * * *' && '1' || github.event.schedule == '30 2 * * *' && '2' || inputs.part || 'all' }}
+          CHOSEN_GROUPS: ${{ inputs.groups || '' }}
         run: |
-          P1="tests/onboarding/web-sign-in.spec.ts tests/onboarding/web-sign-up.spec.ts tests/onboarding/web-forgot-password.spec.ts tests/onboarding/web-profile-resume.spec.ts"
-          P2="tests/onboarding/web-onboarding.spec.ts tests/onboarding/web-buildings.spec.ts tests/onboarding/web-community-code.spec.ts"
-          FILES=""
-          if [ "$RUN_MODE" = "nightly" ] && [ "$PART" = "1" ]; then FILES="$P1"; fi
-          if [ "$RUN_MODE" = "nightly" ] && [ "$PART" = "2" ]; then FILES="$P2"; fi
-          echo "Running part: $PART"
-          if [ -n "$ONLY" ]; then npx playwright test $FILES --grep "$ONLY"; else npx playwright test $FILES; fi
+          if [ -n "$CHOSEN_GROUPS" ]; then
+            QA_GROUPS="$CHOSEN_GROUPS"
+          else
+            case "$(date -u +%u)" in
+              1) QA_GROUPS="daily,a" ;;
+              4) QA_GROUPS="daily,b" ;;
+              *) QA_GROUPS="daily" ;;
+            esac
+          fi
+          export QA_GROUPS
+          mkdir -p .qa-state
+          echo "Running groups: $QA_GROUPS"
+          if [ -n "$ONLY" ]; then npx playwright test --grep "$ONLY"; else npx playwright test; fi
+
+      - name: Save test data for the next run
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .qa-state
+          key: qa-state-${{ github.run_id }}
 
       - name: Save captured screens to a branch (explore mode)
         if: always() && inputs.mode == 'explore'

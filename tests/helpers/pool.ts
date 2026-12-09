@@ -1,0 +1,110 @@
+import { expect, Page } from '@playwright/test';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { AUTH, continueButton, loginButton, openSignIn, passwordField, submitEmail } from './auth';
+import { inboxEmail, waitForCode } from './inbox';
+import { chooseHomeType, ONB, PASSWORD, pickAddress, signUpToAddress } from './onboarding';
+
+/**
+ * Parked test accounts, to save sign-up code emails.
+ *
+ * Tests that only look at a step (and never move the account past it) share an account that is
+ * "parked" on that step, with a fixed address like keysqa+qa-pool-address@gmail.com.
+ * It is signed up once (one code email, ever) and after that it just logs in with the password.
+ * Logging in brings the person back to the step where they stopped (ONB-163, ONB-165).
+ * If a parked account has somehow moved past its step, the test signs up a new account instead and says so.
+ */
+
+/** Files kept between runs (the workflow saves and restores this folder). */
+export const STATE_DIR = process.env.QA_STATE_DIR || os.tmpdir();
+export const statePath = (name: string) => {
+  fs.mkdirSync(STATE_DIR, { recursive: true });
+  return path.join(STATE_DIR, name);
+};
+
+export function poolAddress(name: string): string {
+  const [user, domain] = inboxEmail.split('@');
+  return `${user}+qa-pool-${name}@${domain}`.toLowerCase();
+}
+
+/** Logs in to the parked account, or signs it up the first time. Returns the path it lands on. */
+async function openPoolAccount(page: Page, name: string): Promise<string> {
+  const email = poolAddress(name);
+  await openSignIn(page);
+  const since = new Date();
+  await submitEmail(page, email);
+  await page.waitForURL(new RegExp(`(${AUTH.loginPath}|${AUTH.verifyPath})$`), { timeout: 20_000 });
+
+  if (page.url().endsWith(AUTH.verifyPath)) {
+    // First time this parked account is used: sign it up (one code email).
+    console.log(`PARKED ACCOUNT "${name}" is new: signing it up`);
+    await page.locator('input[name="code"]').fill(await waitForCode(email, since));
+    await continueButton(page).click();
+    await expect(page.getByRole('heading', { name: AUTH.accountSetupHeading })).toBeVisible();
+    await page.locator('input[name="firstName"]').fill('Qa');
+    await page.locator('input[name="lastName"]').fill(name === 'profile' ? 'Profile' : 'Parked');
+    await page.locator('input[name="password"]').fill(PASSWORD);
+    await page.locator('input[name="confirmPassword"]').fill(PASSWORD);
+    await continueButton(page).click();
+    await expect(page.getByRole('heading', { name: AUTH.homeAddressHeading })).toBeVisible({ timeout: 20_000 });
+  } else {
+    await passwordField(page).fill(PASSWORD);
+    await loginButton(page).click();
+    await expect(page).not.toHaveURL(/\/auth/, { timeout: 20_000 });
+    await page.waitForTimeout(1_500);
+  }
+  return new URL(page.url()).pathname;
+}
+
+/**
+ * A signed-in account sitting on "What's your home address?", ready for tests that look at the
+ * address step and the screens after it WITHOUT joining or creating anything.
+ */
+export async function parkedAtAddress(page: Page): Promise<string> {
+  const where = await openPoolAccount(page, 'address');
+  if (where !== ONB.addressPath) await page.goto(ONB.addressPath);
+  const onAddress = await page
+    .getByRole('heading', { name: AUTH.homeAddressHeading })
+    .waitFor({ timeout: 15_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (onAddress) return poolAddress('address');
+  console.log(`PARKED ACCOUNT "address" is no longer on the address step (on ${where}): signing up a new account for this test`);
+  await page.context().clearCookies();
+  return signUpToAddress(page, 'address');
+}
+
+/** Joins Elmhurst Road Neighbours as a house and stops on profile setup. */
+export async function joinElmhurstToProfile(page: Page) {
+  await pickAddress(page, ONB.joinStreet);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: ONB.pickCommunityHeading })).toBeVisible({ timeout: 15_000 });
+  await page.locator('input[name="communityId"]').first().check({ force: true });
+  await page.getByRole('button', { name: /^Join/ }).click();
+  await chooseHomeType(page, 'House');
+  await page.getByRole('link', { name: 'Enter community' }).click();
+  await page.getByRole('link', { name: 'Skip for now' }).click();
+  await expect(page.getByRole('heading', { name: ONB.profileHeading })).toBeVisible();
+}
+
+/**
+ * A signed-in member of Elmhurst Road Neighbours sitting on "Add a profile picture and bio",
+ * for tests that try photos and the bio WITHOUT pressing Continue.
+ */
+export async function parkedAtProfile(page: Page): Promise<string> {
+  const where = await openPoolAccount(page, 'profile');
+  if (where === ONB.addressPath) await joinElmhurstToProfile(page); // first use: take it to profile setup once
+  else if (where !== ONB.profilePath) await page.goto(ONB.profilePath);
+  const onProfile = await page
+    .getByRole('heading', { name: ONB.profileHeading })
+    .waitFor({ timeout: 15_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (onProfile) return poolAddress('profile');
+  console.log(`PARKED ACCOUNT "profile" is no longer on profile setup (on ${where}): signing up a new account for this test`);
+  await page.context().clearCookies();
+  const email = await signUpToAddress(page, 'profile', 'Qa', 'Profile');
+  await joinElmhurstToProfile(page);
+  return email;
+}

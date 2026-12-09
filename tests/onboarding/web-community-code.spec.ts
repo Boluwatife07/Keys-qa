@@ -1,15 +1,16 @@
 import { expect, Page, test } from '@playwright/test';
 import fs from 'fs';
-import os from 'os';
-import path from 'path';
 import { logScreenOnFailure } from '../helpers/diagnostics';
 import { needsInbox } from '../helpers/inbox';
+import { parkedAtAddress, statePath } from '../helpers/pool';
 import { chooseHomeType, ONB, pickAddress, signUpToAddress } from '../helpers/onboarding';
 
 /**
  * Onboarding tab, web: community codes (ONB-071 to ONB-080).
- * Codes come from the invite screen: two new accounts join Elmhurst Road Neighbours (one in a house,
- * one in a building) and their codes are used by the accounts that follow. Runs in order.
+ * Codes come from the invite screen: two accounts join Elmhurst Road Neighbours (one in a house,
+ * one in a building) and their codes are used by the tests that follow. The codes are kept between
+ * runs, so the two members are signed up only when no codes are saved yet (or a saved code stops working).
+ * The code checks use a parked account (no code email). Joining with a building code runs on Thursdays.
  * ONB-071 (empty code) is covered by E2E-01. ONB-076 (building code from another street of a
  * development) and ONB-078 (install from an invite link, app only) are not automated here.
  */
@@ -24,7 +25,8 @@ const cont = (page: Page) => page.getByRole('button', { name: 'Continue', exact:
 const INVALID = /Invalid community code|8 characters|not found|doesn.t exist|isn.t valid/i;
 const OTHER_STREET = 'Addington Road Reading'; // a Reading street that is not Elmhurst Road
 
-const CODES_FILE = path.join(os.tmpdir(), `keys-qa-codes-${process.env.GITHUB_RUN_ID || 'local'}.json`);
+// Kept between runs (the workflow saves this folder), so the two members are only signed up once.
+const CODES_FILE = statePath('community-codes.json');
 const saveCodes = (c: { streetCode: string; buildingCode: string }) => fs.writeFileSync(CODES_FILE, JSON.stringify(c));
 const loadCodes = () => (fs.existsSync(CODES_FILE) ? JSON.parse(fs.readFileSync(CODES_FILE, 'utf8')) : { streetCode: '', buildingCode: '' });
 
@@ -58,6 +60,8 @@ test.describe('Community codes (web)', () => {
   test.beforeEach(() => needsInbox());
 
   test('SETUP-CODES Two members of Elmhurst Road Neighbours (house and building) give their invite codes', async ({ browser }) => {
+    const saved = loadCodes();
+    test.skip(!!(saved.streetCode && saved.buildingCode), `codes already saved (street ${saved.streetCode}, building ${saved.buildingCode})`);
     test.setTimeout(5 * 60_000);
     const a = await (await browser.newContext()).newPage();
     const streetCode = await joinElmhurstAndReadCode(a, 'codehouse', 'House');
@@ -72,7 +76,7 @@ test.describe('Community codes (web)', () => {
     const { streetCode } = loadCodes();
     test.skip(!streetCode, 'no street code from the setup test');
     test.setTimeout(4 * 60_000);
-    await signUpToAddress(page, 'codecheck', 'Qa', 'Coder');
+    await parkedAtAddress(page);
 
     // ONB-077: a code typed before an address is picked shows no error
     await codeField(page).fill('ZZZZ99');
@@ -103,6 +107,10 @@ test.describe('Community codes (web)', () => {
     // ONB-072: the right code on a matching address shows the community
     await codeField(page).fill(streetCode);
     await cont(page).click();
+    if (await page.getByText(INVALID).first().isVisible({ timeout: 3_000 }).catch(() => false)) {
+      fs.rmSync(CODES_FILE, { force: true }); // the next run signs up two new members and saves fresh codes
+      throw new Error(`The saved street code ${streetCode} is refused now. It has been dropped; the next run gets a new one.`);
+    }
     await expect(page).not.toHaveURL(new RegExp(`${ONB.addressPath}$`), { timeout: 15_000 });
     await page.waitForTimeout(1_500);
     console.log(`CODE MATCH SCREEN: ${page.url()} | ${JSON.stringify(await page.getByRole('heading').allTextContents())}`);
@@ -121,7 +129,7 @@ test.describe('Community codes (web)', () => {
     const { streetCode } = loadCodes();
     test.skip(!streetCode, 'no street code from the setup test');
     test.setTimeout(4 * 60_000);
-    await signUpToAddress(page, 'codeelig', 'Qa', 'Elsewhere');
+    await parkedAtAddress(page);
     await pickAddress(page, OTHER_STREET);
     await codeField(page).fill(streetCode);
     await cont(page).click();
@@ -135,7 +143,7 @@ test.describe('Community codes (web)', () => {
     await expect(page.getByRole('heading', { name: /What kind of area do you live in/i }), 'not straight to create').toHaveCount(0);
   });
 
-  test('ONB-075 A building code on the same street: join the building, no home type step', async ({ page }) => {
+  test('ONB-075 A building code on the same street: join the building, no home type step @journey-b', async ({ page }) => {
     const { buildingCode } = loadCodes();
     test.skip(!buildingCode, 'no building code from the setup test');
     test.setTimeout(4 * 60_000);
