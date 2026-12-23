@@ -136,8 +136,12 @@ test.describe('Home feed (web)', () => {
       const keep = page.getByRole('button', { name: /Keep editing|Cancel/i }).last();
       await keep.click();
       await expect(page.locator('textarea[name="content"]'), 'Keep editing keeps the text').toHaveValue(text);
-      await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: /^Discard/ }).last().click();
+      // Close again (X this time): the check shows again, then Discard
+      await popup(page).getByRole('button', { name: 'Close' }).first().click();
+      const again = page.getByRole('button', { name: /^Discard/ }).last();
+      const asked = await again.isVisible({ timeout: 3_000 }).catch(() => false);
+      expect.soft(asked, 'closing again after "Keep editing" asks again before discarding').toBe(true);
+      if (asked) await again.click();
     }
     await page.reload();
     await skipNothingPosted(page, text);

@@ -33,7 +33,7 @@ export async function createPost(page: Page, text: string): Promise<string> {
 export async function openPost(page: Page, link: string) {
   await page.goto(link);
   await skipTour(page);
-  await expect(popup(page).getByRole('heading', { name: 'Comments' })).toBeVisible({ timeout: 15_000 });
+  await expect(popup(page).getByRole('heading', { name: 'Comments' }).first()).toBeVisible({ timeout: 15_000 });
 }
 
 /** Deletes every post with MARK that the signed-in resident can delete (clean-up). */
