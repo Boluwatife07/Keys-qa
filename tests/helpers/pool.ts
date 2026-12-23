@@ -145,8 +145,18 @@ export async function freshMember(page: Page, tag: string): Promise<string> {
   return email;
 }
 
+/** Skips the product tour ("Step 1 of 8") if it is showing on the page. */
+export async function skipTour(page: Page) {
+  const step = page.getByText(/^Step \d+ of \d+$/).first();
+  if (await step.waitFor({ state: 'visible', timeout: 4_000 }).then(() => true).catch(() => false)) {
+    await page.getByRole('button', { name: 'Skip', exact: true }).first().click();
+    await step.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
+  }
+}
+
 /** Clears the one-off welcome post prompt and tour if they show. */
 export async function clearWelcomeAndTour(page: Page) {
+  if (/\/home/.test(page.url())) await skipTour(page);
   for (let i = 0; i < 12; i++) {
     const skip = page.getByRole('link', { name: 'Skip', exact: true }).or(page.getByRole('button', { name: 'Skip', exact: true })).first();
     const next = page.getByRole('button', { name: /^(Next|Done)$/ }).first();

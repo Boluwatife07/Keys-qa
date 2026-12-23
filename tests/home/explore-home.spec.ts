@@ -2,7 +2,7 @@ import { Page, test } from '@playwright/test';
 import fs from 'fs';
 import { describePage } from '../helpers/diagnostics';
 import { needsInbox } from '../helpers/inbox';
-import { parkedMember } from '../helpers/pool';
+import { parkedMember, skipTour } from '../helpers/pool';
 import { parkedVerified } from '../helpers/verified';
 
 /**
@@ -45,6 +45,7 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
   log(b);
   await parkedVerified(b, 'member-cards');
   await b.goto('/home/feed');
+  await skipTour(b);
   await show(b, 'feed');
   await tap(b, /^Create post$/);
   await show(b, 'create menu');
@@ -62,11 +63,14 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
   }
   await b.goto('/home/feed');
   await show(b, 'feed with my post');
-  const myPost = b.locator('article, [data-testid*=post], li').filter({ hasText: `${MARK} (post)` }).first();
+  const myPost = b.locator('article').filter({ hasText: `${MARK} (post)` }).first();
+  console.log(`ARTICLES ${await b.locator('article').count()}`);
   await myPost.getByRole('button', { name: /options|more/i }).first().click().catch(() => console.log('NO options button on my post'));
   await show(b, 'my post options');
   await b.keyboard.press('Escape');
-  await myPost.getByText(`${MARK} (post)`).click().catch(() => undefined);
+  const href = await myPost.locator('a[href^="/home/posts/"]').first().getAttribute('href').catch(() => null);
+  if (!href) throw new Error('my post was not found in the Feed');
+  await b.goto(href);
   await show(b, 'my post detail');
   const postUrl = b.url();
   console.log(`POST URL ${postUrl}`);
@@ -76,7 +80,15 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
   c.setDefaultTimeout(8_000);
   log(c);
   await parkedVerified(c, 'member-c');
-  await c.goto(postUrl.includes('/home/feed') ? '/home/feed' : postUrl);
+  // Undo the like left on a test welcome post by the first explore run
+  await c.goto('/home/posts/56a5152d-a17e-45d8-805d-9d6b5b887cee');
+  await skipTour(c);
+  const like = c.getByRole('button', { name: /^Like/ }).first();
+  console.log(`OLD LIKE pressed=${await like.getAttribute('aria-pressed')} text=${await like.textContent()}`);
+  await show(c, 'old liked post');
+  if ((await like.getAttribute('aria-pressed')) === 'true') { await like.click(); await show(c, 'old post unliked'); }
+  await c.goto(postUrl);
+  await skipTour(c);
   await show(c, 'c sees post');
   await tap(c, /^Like/);
   await show(c, 'c liked');
@@ -94,17 +106,18 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
   const a = await (await browser.newContext()).newPage();
   a.setDefaultTimeout(8_000);
   await parkedMember(a, 'member');
-  await a.goto(postUrl.includes('/home/feed') ? '/home/feed' : postUrl);
+  await a.goto(postUrl);
+  await skipTour(a);
   await tap(a, /^Like/); await show(a, 'unverified like');
   await a.keyboard.press('Escape');
-  await a.goto('/home/feed'); await tap(a, /^Create post$/); await tap(a, /^Post$/); await show(a, 'unverified create post');
+  await a.goto('/home/feed'); await skipTour(a); await tap(a, /^Create post$/); await tap(a, /^Post$/); await show(a, 'unverified create post');
   await a.keyboard.press('Escape');
 
   // B: replies, then the poll composer, then notifications
   await b.goto(postUrl);
   await show(b, 'b post with comment');
   await tap(b, /^Reply/); await show(b, 'b reply box');
-  await b.goto('/home/feed'); await tap(b, /^Create post$/);
+  await b.goto('/home/feed'); await skipTour(b); await tap(b, /^Create post$/);
   if (await tap(b, /^Poll$/)) {
     await show(b, 'poll composer');
     await fields(b, 'poll composer');
