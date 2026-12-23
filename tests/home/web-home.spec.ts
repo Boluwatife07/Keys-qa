@@ -1,5 +1,5 @@
 import { BrowserContext, expect, Page, test } from '@playwright/test';
-import { logScreenOnFailure } from '../helpers/diagnostics';
+import { describePage, logScreenOnFailure } from '../helpers/diagnostics';
 import { createPost, deleteMarkedPosts, MARK, openFeed, openPost, popup, postCard, unlikePost } from '../helpers/home';
 import { needsInbox } from '../helpers/inbox';
 import { parkedMember } from '../helpers/pool';
@@ -192,16 +192,23 @@ test.describe('Home feed (web)', () => {
     // HOM-056: edit my comment
     await c.page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     const editedComment = `${comment} edited`;
-    const editBox = cp.locator('textarea:visible').filter({ hasText: '' }).last();
+    await c.page.waitForTimeout(1_000);
+    const boxes = c.page.locator('textarea:visible');
+    let editBox = boxes.last();
+    for (let i = 0; i < (await boxes.count()); i++) if ((await boxes.nth(i).inputValue()) === comment) editBox = boxes.nth(i);
     await editBox.fill(editedComment);
-    await editBox.press('Enter').catch(() => undefined);
-    await cp.getByRole('button', { name: /^(Save|Post|Update)$/ }).last().click().catch(() => undefined);
-    await expect(cp.getByText(editedComment), 'edited comment shows').toBeVisible({ timeout: 10_000 });
+    const save = c.page.getByRole('button', { name: /^(Save|Update|Done)$/ }).last();
+    if (await save.isVisible().catch(() => false)) await save.click();
+    else await editBox.press('Enter');
+    const editedShown = await cp.getByText(editedComment).isVisible({ timeout: 10_000 }).catch(() => false);
+    if (!editedShown) console.log(`HOM-056 screen after editing:\n${await describePage(c.page)}`);
+    expect.soft(editedShown, 'edited comment shows (CMG-01.1)').toBe(true);
+    const shownComment = editedShown ? editedComment : comment;
 
     // B: sees the comment, replies, likes it; options on someone else's comment
     await openPost(b.page, link);
     const bp = popup(b.page);
-    await expect(bp.getByText(editedComment)).toBeVisible();
+    await expect(bp.getByText(shownComment)).toBeVisible();
     await bp.getByRole('button', { name: 'Comment options' }).first().click();
     await expect(b.page.getByRole('menuitem', { name: 'Report' }), 'Report on someone else\'s comment').toBeVisible();
     await expect(b.page.getByRole('menuitem', { name: /^(Edit|Delete)$/ }), 'no Edit or Delete on someone else\'s comment (CMG-01.4)').toHaveCount(0);
@@ -231,7 +238,7 @@ test.describe('Home feed (web)', () => {
     await popup(c.page).getByRole('button', { name: 'Comment options' }).first().click();
     await c.page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     await popup(c.page).getByRole('button', { name: /^(Delete|Yes, delete)$/ }).click();
-    await expect(popup(c.page).getByText(editedComment)).toHaveCount(0, { timeout: 10_000 });
+    await expect(popup(c.page).getByText(shownComment)).toHaveCount(0, { timeout: 10_000 });
 
     await deleteMarkedPosts(b.page);
     await b.ctx.close();
