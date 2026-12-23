@@ -25,3 +25,27 @@ export async function profileLinkOf(page: Page, name: string): Promise<string> {
   await page.context().clearCookies();
   return path;
 }
+
+/**
+ * Clean-up through the screens: if the signed-in resident has blocked or muted the person at `link`,
+ * undo it (Unblock, then Unmute), so a failed run never leaves the parked residents blocked or muted.
+ */
+export async function clearBlockAndMute(page: Page, link: string) {
+  await page.goto(link);
+  await page.waitForTimeout(1_500);
+  const pageUnblock = page.getByRole('button', { name: 'Unblock', exact: true }).first();
+  if (await pageUnblock.isVisible().catch(() => false)) {
+    await pageUnblock.click();
+    await page.getByRole('heading', { name: /^Unblock / }).waitFor({ timeout: 5_000 });
+    await page.getByRole('button', { name: 'Unblock', exact: true }).last().click();
+    await expect(page.getByRole('button', { name: /^Mute / }).or(page.getByRole('button', { name: /^Unmute / }))).toBeVisible({ timeout: 10_000 });
+    console.log('CLEAN-UP: unblocked');
+  }
+  const unmute = page.getByRole('button', { name: /^Unmute / });
+  if (await unmute.isVisible().catch(() => false)) {
+    await unmute.click();
+    await page.getByRole('button', { name: 'Unmute', exact: true }).last().click();
+    await expect(page.getByRole('button', { name: /^Mute / })).toBeVisible({ timeout: 10_000 });
+    console.log('CLEAN-UP: unmuted');
+  }
+}

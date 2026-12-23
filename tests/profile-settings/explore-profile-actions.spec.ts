@@ -4,7 +4,7 @@ import path from 'path';
 import { describePage } from '../helpers/diagnostics';
 import { needsInbox } from '../helpers/inbox';
 import { parkedMember } from '../helpers/pool';
-import { profileLinkOf } from '../helpers/profiles';
+import { clearBlockAndMute, profileLinkOf } from '../helpers/profiles';
 
 /**
  * Explore mode only: undo-able actions between the two parked residents. "member" mutes and blocks
@@ -34,7 +34,7 @@ async function settings(page: Page, section: string) {
 
 test('EXPLORE Profile actions between the parked residents (all undone) @explore', async ({ page }) => {
   needsInbox();
-  test.setTimeout(14 * 60_000);
+  test.setTimeout(6 * 60_000);
   const bLink = await profileLinkOf(page, 'member-cards');
   console.log(`B LINK ${bLink}`);
   page.on('response', async (r) => {
@@ -44,12 +44,7 @@ test('EXPLORE Profile actions between the parked residents (all undone) @explore
   });
   await parkedMember(page, 'member');
 
-  // Clean-up: clear any block or mute left from an earlier run (through the app's own API, as this resident)
-  const bId = bLink.split('/').pop();
-  for (const what of ['block', 'mute']) {
-    const r = await page.request.delete(`/api/users/${bId}/${what}`);
-    console.log(`CLEANUP ${what}: ${r.status()}`);
-  }
+  await clearBlockAndMute(page, bLink);
   // Block pop-up: how does it close?
   await page.goto(bLink);
   await tap(page, /^Block /); await show(page, 'block popup again');
@@ -60,7 +55,7 @@ test('EXPLORE Profile actions between the parked residents (all undone) @explore
   await tap(page, /^Report /);
   await show(page, 'report popup');
   console.log(`SUBMIT enabled before a reason: ${await page.getByRole('button', { name: 'Submit' }).isEnabled({ timeout: 5_000 }).catch(() => 'n/a')}`);
-  await page.getByText('Others', { exact: true }).click();
+  await page.getByText('Others', { exact: true }).click({ timeout: 5_000 });
   await show(page, 'report others picked');
   await page.locator('textarea:visible, input[type=text]:visible').first().fill('x').catch(() => undefined);
   console.log(`SUBMIT enabled with Others and one letter: ${await page.getByRole('button', { name: 'Submit' }).isEnabled()}`);
