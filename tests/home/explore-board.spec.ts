@@ -21,6 +21,7 @@ test('EXPLORE Committee board members and their dev logins @explore', async ({ p
     const t = ((await a.textContent()) || '').trim();
     if (/^[A-Z][a-z]+ [A-Z][a-z'-]+/.test(t)) names.add(t.split('\n')[0].trim());
   }
+  for (const n of ['Chidi Dawson', 'Jacqueline Davis', 'Claire Owusu', 'Mei Webb', 'Wayne Nguyen', 'Morag Mills', 'Edward Martin', 'Elliot Dixon', 'Henry Ferreira']) names.add(n);
   console.log(`BOARD NAMES ${JSON.stringify([...names])}`);
   const check = await (await browser.newContext()).newPage();
   for (const name of names) {
