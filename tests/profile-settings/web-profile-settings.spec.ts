@@ -35,8 +35,25 @@ const popupButton = (page: Page, name: string) => page.getByRole('button', { nam
 
 async function openSettings(page: Page, section?: RegExp) {
   await page.goto('/settings');
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(Settings|Einstellungen)$/ })).toBeVisible();
   if (section) await button(page, section).first().click();
+}
+
+/** Language & Region shows the current language on its button, in any language. */
+const languageButton = (page: Page) => button(page, /English UK|English US|Deutsch|British English|American English/).first();
+
+/** Puts the signed-in resident back to English UK (guards against a test that stopped half-way). */
+async function ensureEnglishUK(page: Page) {
+  await page.goto('/settings');
+  await page.waitForTimeout(1_000);
+  if ((await page.evaluate(() => document.documentElement.lang)) === 'en-GB') return;
+  console.log('LANGUAGE was not English UK: putting it back');
+  await languageButton(page).click();
+  await page.locator('input[name="language"][value="en-GB"]').check({ force: true });
+  await page.locator('input[name="language"]').last().locator('xpath=ancestor::*[.//button][1]').getByRole('button').last().click();
+  await page.waitForTimeout(2_000);
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 }
 
 async function openEditProfile(page: Page) {
@@ -53,6 +70,7 @@ test.beforeEach(async ({ page }) => {
   bLink ||= await profileLinkOf(page, 'member-cards');
   aLink ||= await profileLinkOf(page, 'member');
   await parkedMember(page, 'member');
+  await ensureEnglishUK(page);
 });
 
 test.describe('Profiles (web)', () => {
@@ -146,6 +164,7 @@ test.describe('Mute, block and report (web)', () => {
 
     // PRS-010 / PRS-011: mute, toast with Undo, Undo
     await button(page, `Mute ${B_FIRST}`).click();
+    await expect(page.getByRole('heading', { name: `Mute ${B_NAME}` })).toBeVisible();
     await popupButton(page, 'Yes, mute').click();
     await expect(toast(page, `You muted ${B_NAME}`)).toBeVisible();
     await expect(button(page, `Unmute ${B_FIRST}`)).toBeVisible();
@@ -153,7 +172,9 @@ test.describe('Mute, block and report (web)', () => {
     await expect(button(page, `Mute ${B_FIRST}`), 'Undo removes the mute').toBeVisible();
 
     // PRS-011: the toast stays about 10 seconds
+    await page.reload();
     await button(page, `Mute ${B_FIRST}`).click();
+    await expect(page.getByRole('heading', { name: `Mute ${B_NAME}` })).toBeVisible();
     await popupButton(page, 'Yes, mute').click();
     const shownAt = Date.now();
     await expect(toast(page, `You muted ${B_NAME}`)).toBeVisible();
@@ -431,17 +452,17 @@ test.describe('Settings (web)', () => {
     await expect.soft(page.getByRole('button', { name: /Forgot password/i }).or(page.getByRole('link', { name: /Forgot password/i })).first(), '"Forgot password" on Change password (PWD-01.1)').toBeVisible({ timeout: 2_000 });
     await expect(submit, 'inactive while empty').toBeDisabled();
 
-    // Rules show as met one by one
-    const notMet = () => page.getByText(/not met yet/).count();
-    const start = await notMet();
-    let previous = start;
-    for (const step of ['abcdefgh', 'Abcdefgh', 'Abcdefg1', 'Abcdef1!']) {
-      await next.fill(step);
-      const now = await notMet();
-      expect.soft(now, `"${step}" meets one more rule`).toBeLessThan(previous);
-      previous = now;
+    // Rules: the button stays inactive until every rule is met (all fields filled)
+    for (const rule of [/8 characters/i, /upper.*lower|upper/i, /number/i, /special/i]) {
+      await expect(page.getByText(rule).first(), `rule ${rule} is shown`).toBeVisible();
     }
-    expect(previous, 'every rule met').toBe(0);
+    await current.fill(PASSWORD);
+    for (const weak of ['abcdefgh', 'Abcdefgh', 'Abcdefg1', 'abcdef1!', 'Abc1!']) {
+      await next.fill(weak);
+      await again.fill(weak);
+      await expect.soft(submit, `inactive for "${weak}" (a rule not met)`).toBeDisabled({ timeout: 2_000 });
+    }
+    await current.fill('');
     await next.fill('Keys!Onboard2026' + 'x'.repeat(60));
     expect((await next.inputValue()).length, 'no maximum length').toBeGreaterThan(70);
 
@@ -504,13 +525,15 @@ test.describe('Settings (web)', () => {
 
   test('PRS-101 PRS-E2E-08 (part) Language & Region: English UK, English US, Deutsch; switches at once', async ({ page }) => {
     const choose = async (value: string) => {
-      await openSettings(page, /^Language/);
+      await openSettings(page);
+      await languageButton(page).click();
       await page.locator(`input[name="language"][value="${value}"]`).check({ force: true });
-      await button(page, /Change language|Sprache ändern/i).click();
+      await button(page, /Change language|Sprache/i).last().click();
       await page.waitForTimeout(2_000);
     };
     try {
-      await openSettings(page, /^Language/);
+      await openSettings(page);
+      await languageButton(page).click();
       for (const v of ['en-GB', 'en-US', 'de']) await expect(page.locator(`input[name="language"][value="${v}"]`)).toHaveCount(1);
       await expect(page.locator('input[name="language"][value="en-GB"]'), 'current language ticked').toBeChecked();
       await choose('de');
@@ -519,9 +542,8 @@ test.describe('Settings (web)', () => {
       console.log(`PRS-101 html lang after Deutsch: ${lang}`);
       await expect(page.getByRole('heading', { name: 'Einstellungen' }), 'Settings is in German').toBeVisible();
     } finally {
-      await choose('en-GB');
-      await page.goto('/settings');
-      await expect(page.getByRole('heading', { name: 'Settings' }), 'back to English').toBeVisible();
+      await choose('en-GB').catch(() => undefined);
+      await ensureEnglishUK(page);
     }
   });
 
