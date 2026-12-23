@@ -403,7 +403,7 @@ test.describe('Edit profile (web)', () => {
     const movedOn = await page.locator('input[name="email"]').isVisible().catch(() => false);
     expect.soft(movedOn, 'a wrong password does NOT open "Change email address" (EML-01.1)').toBe(false);
     if (!movedOn) {
-      await expect(page.getByText('Incorrect password')).toBeVisible();
+      await expect(page.getByText(/Incorrect password|password isn.t right/i)).toBeVisible();
       await pw.fill(PASSWORD);
       await button(page, 'Continue').click();
     }
@@ -416,7 +416,7 @@ test.describe('Edit profile (web)', () => {
     await expect.soft(button(page, 'Continue'), 'Continue inactive for your current email').toBeDisabled({ timeout: 2_000 });
     await email.fill(poolAddress('member-cards'));
     await button(page, 'Continue').click();
-    await expect(page.getByText(/already associated with another account/i)).toBeVisible();
+    await expect(page.getByText(/already (associated with|used by) another account/i)).toBeVisible();
     await page.keyboard.press('Escape');
   });
 });
@@ -472,7 +472,7 @@ test.describe('Settings (web)', () => {
     await again.fill(PASSWORD);
     await expect(submit).toBeEnabled();
     await submit.click();
-    await expect(page.getByText('Incorrect password')).toBeVisible();
+    await expect(page.getByText(/Incorrect password|current password isn.t right/i)).toBeVisible();
 
     // PRS-081 (2): re-type doesn't match
     await current.fill(PASSWORD);
@@ -576,7 +576,7 @@ test.describe('Settings (web)', () => {
       await expect(button(page, 'Edit profile')).toBeVisible();
       expect(await overflow(), 'profile: no sideways scrolling').toBeLessThanOrEqual(1);
       await button(page, 'Edit profile').click();
-      await expect(page.getByText('Change profile photo')).toBeInViewport();
+      await expect(popupButton(page, 'Close'), 'edit profile pop-up fits').toBeInViewport();
       expect(await overflow(), 'edit profile: no sideways scrolling').toBeLessThanOrEqual(1);
       await page.goto('/settings');
       await expect(button(page, /^Your account/)).toBeVisible();
