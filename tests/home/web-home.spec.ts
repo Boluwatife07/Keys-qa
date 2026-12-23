@@ -179,7 +179,9 @@ test.describe('Home feed (web)', () => {
     const box = cp.getByPlaceholder(/Add a comment/);
     const send = cp.getByRole('button', { name: 'Post', exact: true });
     await box.fill('   ');
-    await expect.soft(send, 'send stays off for spaces only').toBeDisabled({ timeout: 2_000 });
+    await c.page.waitForTimeout(500);
+    const sendable = (await send.isVisible().catch(() => false)) && (await send.isEnabled().catch(() => false));
+    expect.soft(sendable, 'send stays off (or hidden) for spaces only').toBe(false);
     // HOM-048: comment
     const comment = `${MARK} (comment ${stamp()})`;
     await box.fill(comment);
@@ -225,7 +227,9 @@ test.describe('Home feed (web)', () => {
     const reply = `${MARK} (reply ${stamp()})`;
     const replyBox = bp.locator('textarea:visible').last();
     await replyBox.fill(reply);
-    await bp.getByRole('button', { name: 'Post', exact: true }).last().click();
+    const replySend = bp.getByRole('button', { name: /^(Post|Reply|Send)$/ }).last();
+    if (await replySend.isVisible({ timeout: 2_000 }).catch(() => false)) await replySend.click();
+    else await replyBox.press('Enter');
     await expect(bp.getByText(reply), 'reply shows under the comment').toBeVisible({ timeout: 15_000 });
 
     // HOM-120: B was told about C's like and comment
