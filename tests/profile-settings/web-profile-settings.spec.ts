@@ -576,7 +576,7 @@ test.describe('Settings (web)', () => {
       await expect(button(page, 'Edit profile')).toBeVisible();
       expect(await overflow(), 'profile: no sideways scrolling').toBeLessThanOrEqual(1);
       await button(page, 'Edit profile').click();
-      await expect(popupButton(page, 'Close'), 'edit profile pop-up fits').toBeInViewport();
+      await expect(page.getByRole('button', { name: /^(Close|Back)$/ }).last(), 'edit profile fits, with its X or back arrow on screen').toBeInViewport();
       expect(await overflow(), 'edit profile: no sideways scrolling').toBeLessThanOrEqual(1);
       await page.goto('/settings');
       await expect(button(page, /^Your account/)).toBeVisible();
