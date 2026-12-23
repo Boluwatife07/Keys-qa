@@ -20,12 +20,11 @@ async function show(page: Page, label: string) {
 /** Clicks a control by name if it is there; logs and returns false if not. */
 async function tap(page: Page, name: RegExp | string) {
   const t = page.getByRole('button', { name }).or(page.getByRole('link', { name })).or(page.getByRole('menuitem', { name })).first();
-  if (!(await t.isVisible({ timeout: 4_000 }).catch(() => false))) {
+  if (!(await t.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false))) {
     console.log(`NOT FOUND: ${name}`);
     return false;
   }
-  await t.click();
-  return true;
+  return t.click({ timeout: 5_000 }).then(() => true).catch((e) => { console.log(`CLICK FAILED: ${name} ${String(e).slice(0, 120)}`); return false; });
 }
 
 async function closePopup(page: Page) {
@@ -51,6 +50,7 @@ test('EXPLORE Profile and Settings screens (nothing changed) @explore', async ({
   for (const tab of ['Liked', 'Comments', 'Replies', 'Scheduled posts']) {
     if (await tap(page, tab)) await show(page, `my profile tab ${tab}`);
   }
+  await page.goto('/profile');
   if (await tap(page, 'Share profile')) { await show(page, 'share my profile'); await closePopup(page); }
   await page.goto('/profile');
   if (await tap(page, 'Account options')) { await show(page, 'account options menu'); await page.keyboard.press('Escape'); }
@@ -74,18 +74,14 @@ test('EXPLORE Profile and Settings screens (nothing changed) @explore', async ({
   if (href) {
     await page.goto(href);
     await show(page, 'neighbour profile');
-    for (const name of [/More options|Options|More|\.\.\./i]) {
-      if (await tap(page, name)) {
-        await show(page, 'neighbour options menu');
-        for (const item of ['Mute', 'Block', 'Report']) {
-          if (await tap(page, new RegExp(`^${item}`, 'i'))) { await show(page, `neighbour ${item} popup`); await closePopup(page); }
-          await tap(page, name);
-        }
-        await page.keyboard.press('Escape');
-      }
+    for (const item of ['Mute', 'Block', 'Report']) {
+      await page.goto(href);
+      if (await tap(page, new RegExp(`^${item} `))) { await show(page, `neighbour ${item} popup`); await closePopup(page); }
     }
+    await page.goto(href);
     if (await tap(page, /Share profile/i)) { await show(page, 'share neighbour profile'); await closePopup(page); }
-    if (await tap(page, /^Chat|Message/i)) { await show(page, 'neighbour chat'); }
+    await page.goto(href);
+    if (await tap(page, /View .* photo/i)) { await show(page, 'neighbour photo full size'); await page.keyboard.press('Escape'); }
   }
 
   // Settings and each section
