@@ -27,14 +27,15 @@ export const TEST_CARDS = {
 
 /** The Stripe frame that holds the card number field. */
 export async function cardFrame(page: Page): Promise<Frame> {
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 60; i++) {
     for (const f of page.frames()) {
       if (!/js\.stripe\.com/.test(f.url())) continue;
       if (await f.locator('input[name="number"], input[name="cardnumber"]').count().catch(() => 0)) return f;
     }
     await page.waitForTimeout(500);
   }
-  throw new Error('Stripe card fields did not load');
+  const frames = page.frames().map((f) => f.url().slice(0, 100));
+  throw new Error(`Stripe card fields did not load within 30 s. Frames on the page: ${JSON.stringify(frames)}`);
 }
 
 /** Opens "Verify address" from /verify and waits for the card fields. */
