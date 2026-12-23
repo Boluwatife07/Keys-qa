@@ -79,26 +79,35 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
   c.setDefaultTimeout(8_000);
   log(c);
   await parkedVerified(c, 'member-c');
+  const pop = (p: Page) => p.getByRole('dialog').last();
   // Undo the like left on a test welcome post by the first explore run
   await c.goto('/home/posts/56a5152d-a17e-45d8-805d-9d6b5b887cee');
   await skipTour(c);
-  const like = c.getByRole('button', { name: /^Like/ }).first();
-  console.log(`OLD LIKE pressed=${await like.getAttribute('aria-pressed')} text=${await like.textContent()}`);
+  const oldLike = pop(c).getByRole('button', { name: /^(Like|Liked|Unlike)/ }).first();
+  console.log(`OLD LIKE text="${await oldLike.textContent()}" pressed=${await oldLike.getAttribute('aria-pressed')} label=${await oldLike.getAttribute('aria-label')}`);
   await show(c, 'old liked post');
-  if ((await like.getAttribute('aria-pressed')) === 'true') { await like.click(); await show(c, 'old post unliked'); }
   await c.goto(postUrl);
   await skipTour(c);
   await show(c, 'c sees post');
-  await tap(c, /^Like/);
+  const like = pop(c).getByRole('button', { name: /^(Like|Liked)/ }).first();
+  await like.click();
+  console.log(`AFTER LIKE text="${await like.textContent()}" pressed=${await like.getAttribute('aria-pressed')}`);
   await show(c, 'c liked');
-  const comment = c.locator('textarea:visible, input[placeholder*=comment i]:visible, [contenteditable=true]:visible').first();
-  if (await comment.isVisible().catch(() => false)) {
-    await comment.fill(`${MARK} (comment)`);
-    await tap(c, /^(Send|Post|Comment)$/);
-    await show(c, 'c commented');
-  }
-  await c.getByRole('button', { name: 'Post options' }).first().click().catch(() => console.log('NO options button on others post'));
+  await pop(c).getByPlaceholder(/Add a comment/).click();
+  await show(c, 'c comment box');
+  await fields(c, 'comment box');
+  const box = pop(c).locator('textarea:visible, input:visible, [contenteditable=true]:visible').filter({ hasNot: c.locator('[type=file]') }).first();
+  await box.fill(`${MARK} (comment)`);
+  const dlgButtons = await pop(c).getByRole('button').evaluateAll((els) => els.map((e) => `${(e.textContent || '').trim()}|${e.getAttribute('aria-label')}|${(e as HTMLButtonElement).disabled}`));
+  console.log(`COMMENT DIALOG BUTTONS ${JSON.stringify(dlgButtons)}`);
+  await box.press('Enter');
+  await show(c, 'c commented');
+  await pop(c).getByRole('button', { name: 'Post options' }).first().click().catch(() => console.log('NO post options in dialog'));
   await show(c, 'others post options');
+  await c.keyboard.press('Escape');
+  // comment options (on own comment)
+  await pop(c).getByRole('button', { name: /Comment options|More/ }).first().click().catch(() => console.log('NO comment options'));
+  await show(c, 'c own comment options');
   await c.keyboard.press('Escape');
 
   // A: unverified tries to like and to create
@@ -107,7 +116,8 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
   await parkedMember(a, 'member');
   await a.goto(postUrl);
   await skipTour(a);
-  await tap(a, /^Like/); await show(a, 'unverified like');
+  await pop(a).getByRole('button', { name: /^Like/ }).first().click().catch(() => console.log('A could not click Like'));
+  await show(a, 'unverified like');
   await a.keyboard.press('Escape');
   await a.goto('/home/feed'); await skipTour(a); await tap(a, /^Create post$/); await show(a, 'unverified create post');
   await a.keyboard.press('Escape');
@@ -115,7 +125,11 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
   // B: replies, then the poll composer, then notifications
   await b.goto(postUrl);
   await show(b, 'b post with comment');
-  await tap(b, /^Reply/); await show(b, 'b reply box');
+  await tap(b, /^Reply/, b.getByRole('dialog').last()); await show(b, 'b reply box');
+  await b.getByRole('dialog').last().getByRole('button', { name: /Comment options|More/ }).first().click().catch(() => console.log('NO comment options for B'));
+  await show(b, 'b options on others comment');
+  await b.keyboard.press('Escape');
+  await b.goto('/profile'); await show(b, 'b my posts');
   await b.goto('/home/feed'); await skipTour(b);
   console.log(`POLL ENTRY POINTS: ${JSON.stringify(await b.getByRole('button', { name: /poll/i }).or(b.getByRole('link', { name: /poll/i })).allTextContents())}`);
   await tap(b, /^Create post$/);
