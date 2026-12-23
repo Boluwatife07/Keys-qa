@@ -44,34 +44,25 @@ test('EXPLORE Profile actions between the parked residents (all undone) @explore
   });
   await parkedMember(page, 'member');
 
+  page.setDefaultTimeout(8_000);
   await clearBlockAndMute(page, bLink);
-  // Block pop-up: how does it close?
-  await page.goto(bLink);
-  await tap(page, /^Block /); await show(page, 'block popup again');
-  await page.keyboard.press('Escape'); await show(page, 'block popup after escape');
-
-  // Report: pick Others to see the text box, then close
-  await page.goto(bLink);
-  await tap(page, /^Report /);
-  await show(page, 'report popup');
-  console.log(`SUBMIT enabled before a reason: ${await page.getByRole('button', { name: 'Submit' }).isEnabled({ timeout: 5_000 }).catch(() => 'n/a')}`);
-  await page.getByText('Others', { exact: true }).click({ timeout: 5_000 });
-  await show(page, 'report others picked');
-  await page.locator('textarea:visible, input[type=text]:visible').first().fill('x').catch(() => undefined);
-  console.log(`SUBMIT enabled with Others and one letter: ${await page.getByRole('button', { name: 'Submit' }).isEnabled()}`);
-  await page.keyboard.press('Escape'); await show(page, 'report after escape');
-
-  // Edit profile: bio editor, email steps, photo crop (all backed out)
-  await page.goto('/profile');
-  await tap(page, 'Edit profile');
-  await tap(page, /^Bio/); await show(page, 'bio editor');
-  await page.keyboard.press('Escape');
-  await page.goto('/profile'); await tap(page, 'Edit profile');
-  await tap(page, /^Email address/);
-  await page.locator('input[name="password"]').fill('Wrong!Pass1');
-  await tap(page, /^Continue$/); await show(page, 'email wrong password');
-  await page.locator('input[name="password"]').fill('Keys!Onboard2026');
-  await tap(page, /^Continue$/); await show(page, 'email new address step');
+  // Email: fresh Edit profile straight after login
+  await page.goto('/profile'); await tap(page, 'Edit profile'); await tap(page, /^Email address/);
+  await show(page, 'email step after login');
+  const pw = page.locator('input[name="password"]');
+  if (await pw.isVisible().catch(() => false)) {
+    await pw.fill('Wrong!Pass1'); await tap(page, /^Continue$/); await show(page, 'email wrong password');
+    await pw.fill('Keys!Onboard2026'); await tap(page, /^Continue$/); await show(page, 'email right password');
+  }
+  const em = page.locator('input[name="email"]');
+  if (await em.isVisible().catch(() => false)) {
+    for (const v of ['not-an-email', 'aladegrace176+qa-pool-member@gmail.com', 'aladegrace176+qa-pool-member-cards@gmail.com']) {
+      await em.fill(v);
+      console.log(`EMAIL "${v}" continue enabled=${await page.getByRole('button', { name: 'Continue' }).isEnabled()}`);
+    }
+    await tap(page, /^Continue$/); await show(page, 'email taken');
+  }
+  // Photo: pick, crop pop-up, back out
   await page.goto('/profile'); await tap(page, 'Edit profile');
   await page.locator('input[type=file]').first().setInputFiles(path.join(__dirname, '..', 'fixtures', 'photo.jpg'));
   await show(page, 'photo crop');
