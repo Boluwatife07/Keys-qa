@@ -49,8 +49,8 @@ test('EXPLORE Address verification screens (nothing submitted) @explore', async 
   // Explainer and back
   if (await click(page, /How does address verification protect me/i)) {
     await show(page, 'explainer');
-    await page.goBack();
-    await show(page, 'after back from explainer');
+    await page.getByRole('button', { name: 'Close' }).first().click();
+    await show(page, 'after closing explainer');
   }
 
   // Choose method
