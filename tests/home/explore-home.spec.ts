@@ -48,24 +48,23 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
   await skipTour(b);
   await show(b, 'feed');
   await tap(b, /^Create post$/);
-  await show(b, 'create menu');
-  if (await tap(b, /^Post$/)) {
-    await show(b, 'post composer');
-    await fields(b, 'post composer');
-    for (const name of [/audience|Everyone|Whole community/i, /comment/i, /schedule/i]) {
-      if (await tap(b, name)) { await show(b, `composer ${name}`); await b.keyboard.press('Escape'); }
-    }
-    const text = b.locator('textarea:visible, [contenteditable=true]:visible').first();
-    await text.fill(`${MARK} (post)`);
-    await show(b, 'post composer filled');
-    await tap(b, /^(Post|Publish|Share)$/);
-    await show(b, 'after posting');
+  await show(b, 'composer');
+  await fields(b, 'composer');
+  for (const name of [/^Everyone/, /schedule|clock/i]) {
+    if (await tap(b, name, b.getByRole('dialog').last())) { await show(b, `composer ${name}`); await b.keyboard.press('Escape'); }
   }
+  const dialogButtons = await b.getByRole('dialog').last().getByRole('button').allTextContents().catch(() => []);
+  const dialogLabels = await b.getByRole('dialog').last().getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))).catch(() => []);
+  console.log(`COMPOSER BUTTONS ${JSON.stringify(dialogButtons)} LABELS ${JSON.stringify(dialogLabels)}`);
+  await b.locator('textarea[name="content"]').fill(`${MARK} (post)`);
+  await show(b, 'composer filled');
+  await b.getByRole('dialog').last().getByRole('button', { name: 'Post', exact: true }).click();
+  await show(b, 'after posting');
   await b.goto('/home/feed');
   await show(b, 'feed with my post');
   const myPost = b.locator('article').filter({ hasText: `${MARK} (post)` }).first();
   console.log(`ARTICLES ${await b.locator('article').count()}`);
-  await myPost.getByRole('button', { name: /options|more/i }).first().click().catch(() => console.log('NO options button on my post'));
+  await myPost.getByRole('button', { name: 'Post options' }).first().click().catch(() => console.log('NO options button on my post'));
   await show(b, 'my post options');
   await b.keyboard.press('Escape');
   const href = await myPost.locator('a[href^="/home/posts/"]').first().getAttribute('href').catch(() => null);
@@ -98,7 +97,7 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
     await tap(c, /^(Send|Post|Comment)$/);
     await show(c, 'c commented');
   }
-  await c.getByRole('button', { name: /options|more/i }).first().click().catch(() => console.log('NO options button on others post'));
+  await c.getByRole('button', { name: 'Post options' }).first().click().catch(() => console.log('NO options button on others post'));
   await show(c, 'others post options');
   await c.keyboard.press('Escape');
 
@@ -110,15 +109,17 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
   await skipTour(a);
   await tap(a, /^Like/); await show(a, 'unverified like');
   await a.keyboard.press('Escape');
-  await a.goto('/home/feed'); await skipTour(a); await tap(a, /^Create post$/); await tap(a, /^Post$/); await show(a, 'unverified create post');
+  await a.goto('/home/feed'); await skipTour(a); await tap(a, /^Create post$/); await show(a, 'unverified create post');
   await a.keyboard.press('Escape');
 
   // B: replies, then the poll composer, then notifications
   await b.goto(postUrl);
   await show(b, 'b post with comment');
   await tap(b, /^Reply/); await show(b, 'b reply box');
-  await b.goto('/home/feed'); await skipTour(b); await tap(b, /^Create post$/);
-  if (await tap(b, /^Poll$/)) {
+  await b.goto('/home/feed'); await skipTour(b);
+  console.log(`POLL ENTRY POINTS: ${JSON.stringify(await b.getByRole('button', { name: /poll/i }).or(b.getByRole('link', { name: /poll/i })).allTextContents())}`);
+  await tap(b, /^Create post$/);
+  if (await tap(b, /poll/i, b.getByRole('dialog').last())) {
     await show(b, 'poll composer');
     await fields(b, 'poll composer');
     await tap(b, /duration|1 day|days/i); await show(b, 'poll duration');
@@ -130,7 +131,8 @@ test('EXPLORE Home feed, posts, polls (everything deleted) @explore', async ({ b
 
   // Clean-up: B deletes the post (and with it the comment)
   await b.goto(postUrl);
-  await b.getByRole('button', { name: /options|more/i }).first().click().catch(() => undefined);
+  await b.getByRole('button', { name: 'Post options' }).first().click().catch(() => undefined);
+  await show(b, 'b options before delete');
   if (await tap(b, /^Delete/)) { await show(b, 'delete confirm'); await tap(b, /^(Delete|Yes, delete)$/, b.getByRole('dialog').last()); await show(b, 'after delete'); }
   await b.goto('/profile'); await show(b, 'b my posts after');
 });
