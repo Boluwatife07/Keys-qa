@@ -108,3 +108,34 @@ export async function parkedAtProfile(page: Page): Promise<string> {
   await joinElmhurstToProfile(page);
   return email;
 }
+
+/**
+ * A resident of Elmhurst Road Neighbours who finished onboarding and skipped address verification
+ * (so is unverified). `name` picks which parked member, e.g. 'member' or 'member-b'.
+ * Returns the email and the path the account landed on after logging in.
+ */
+export async function parkedMember(page: Page, name = 'member'): Promise<{ email: string; where: string }> {
+  let where = await openPoolAccount(page, name);
+  if (where === ONB.addressPath) {
+    // First use: join Elmhurst Road Neighbours as a house, skip verification, finish onboarding once.
+    await joinElmhurstToProfile(page);
+    await page.locator('input[name="safety"]').check({ force: true });
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('heading', { name: ONB.inviteHeading })).toBeVisible();
+    await page.getByRole('link', { name: /^(Skip|Continue)$/ }).click();
+    await expect(page).toHaveURL(/\/home/, { timeout: 20_000 });
+  } else if (where.startsWith('/onboarding')) {
+    throw new Error(`PARKED ACCOUNT "${name}" is stuck part-way through onboarding (on ${where})`);
+  }
+  // Clear the one-off welcome post prompt and tour if they show.
+  for (let i = 0; i < 12; i++) {
+    const skip = page.getByRole('link', { name: 'Skip', exact: true }).or(page.getByRole('button', { name: 'Skip', exact: true })).first();
+    const next = page.getByRole('button', { name: /^(Next|Done)$/ }).first();
+    if (await skip.isVisible({ timeout: 1_500 }).catch(() => false)) await skip.click();
+    else if (await next.isVisible({ timeout: 1_500 }).catch(() => false)) await next.click();
+    else break;
+    await page.waitForTimeout(400);
+  }
+  where = new URL(page.url()).pathname;
+  return { email: poolAddress(name), where };
+}

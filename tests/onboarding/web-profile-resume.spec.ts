@@ -49,9 +49,13 @@ test.describe('Profile setup (web)', () => {
     await parkedAtProfile(page); // parked on profile setup: nothing here presses Continue
     const cont = page.getByRole('button', { name: 'Continue', exact: true });
 
-    // ONB-136: no Continue without the tick
-    await cont.click();
-    await expect(page.getByText(/Confirm you.ve read/i).first(), 'asks to confirm the guidelines').toBeVisible();
+    // ONB-136: no Continue without the tick (either Continue is disabled, or pressing it asks to confirm)
+    if (await cont.isEnabled()) {
+      await cont.click();
+      await expect(page.getByText(/Confirm you.ve read/i).first(), 'asks to confirm the guidelines').toBeVisible();
+    } else {
+      console.log('ONB-136: Continue is disabled until the safety guidelines are ticked');
+    }
     await expect(page.getByRole('heading', { name: ONB.profileHeading }), 'cannot continue without the tick').toBeVisible();
     // ...and the guidelines pop-up opens and closes with Got it (which also ticks the box on web)
     await page.getByRole('button', { name: 'Keys safety guidelines' }).click();
