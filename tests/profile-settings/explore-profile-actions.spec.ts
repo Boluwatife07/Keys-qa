@@ -44,41 +44,26 @@ test('EXPLORE Profile actions between the parked residents (all undone) @explore
   });
   await parkedMember(page, 'member');
 
-  // Mute, undo, mute, unmute
+  // Clean-up: clear any block or mute left from an earlier run (through the app's own API, as this resident)
+  const bId = bLink.split('/').pop();
+  for (const what of ['block', 'mute']) {
+    const r = await page.request.delete(`/api/users/${bId}/${what}`);
+    console.log(`CLEANUP ${what}: ${r.status()}`);
+  }
+  // Block pop-up: how does it close?
   await page.goto(bLink);
-  await show(page, 'b profile');
-  await tap(page, /^Mute /); await show(page, 'mute popup');
-  await tap(page, 'Yes, mute'); await show(page, 'after mute', 500);
-  if (await tap(page, 'Undo')) await show(page, 'after undo mute');
-  await tap(page, /^Mute /); await tap(page, 'Yes, mute'); await page.waitForTimeout(11_000);
-  await show(page, 'muted after toast gone');
-  await settings(page, 'Privacy and Safety'); await tap(page, /^Muted accounts/); await show(page, 'muted list');
-  await page.goto(bLink);
-  await tap(page, /^Unmute /); await show(page, 'unmute popup');
-  await tap(page, /^Unmute$/); await show(page, 'after unmute', 500);
-
-  // Block, undo, block, unblock
-  await page.goto(bLink);
-  await tap(page, /^Block /); await show(page, 'block popup');
-  await tap(page, /^Block$/); await show(page, 'after block', 500);
-  if (await tap(page, 'Undo')) await show(page, 'after undo block');
-  await page.goto(bLink);
-  await tap(page, /^Block /); await tap(page, /^Block$/); await page.waitForTimeout(11_000);
-  await show(page, 'blocked profile');
-  await settings(page, 'Privacy and Safety'); await tap(page, /^Blocked accounts/); await show(page, 'blocked list');
-  if (await tap(page, /^Unblock/)) { await show(page, 'unblock popup from list'); await tap(page, /^Cancel$/); }
-  await page.goto(bLink);
-  if (await tap(page, /^Unblock/)) { await show(page, 'unblock popup'); await tap(page, /^Unblock$/); await show(page, 'after unblock', 500); }
-  await settings(page, 'Privacy and Safety'); await tap(page, /^Blocked accounts/); await show(page, 'blocked list empty');
-  await settings(page, 'Privacy and Safety'); await tap(page, /^Muted accounts/); await show(page, 'muted list empty');
+  await tap(page, /^Block /); await show(page, 'block popup again');
+  await page.keyboard.press('Escape'); await show(page, 'block popup after escape');
 
   // Report: pick Others to see the text box, then close
   await page.goto(bLink);
   await tap(page, /^Report /);
-  console.log(`SUBMIT enabled before a reason: ${await page.getByRole('button', { name: 'Submit' }).isEnabled()}`);
+  await show(page, 'report popup');
+  console.log(`SUBMIT enabled before a reason: ${await page.getByRole('button', { name: 'Submit' }).isEnabled({ timeout: 5_000 }).catch(() => 'n/a')}`);
   await page.getByText('Others', { exact: true }).click();
-  await show(page, 'report others');
-  console.log(`SUBMIT enabled with Others and no text: ${await page.getByRole('button', { name: 'Submit' }).isEnabled()}`);
+  await show(page, 'report others picked');
+  await page.locator('textarea:visible, input[type=text]:visible').first().fill('x').catch(() => undefined);
+  console.log(`SUBMIT enabled with Others and one letter: ${await page.getByRole('button', { name: 'Submit' }).isEnabled()}`);
   await page.keyboard.press('Escape'); await show(page, 'report after escape');
 
   // Edit profile: bio editor, email steps, photo crop (all backed out)
