@@ -118,16 +118,35 @@ export async function parkedMember(page: Page, name = 'member'): Promise<{ email
   let where = await openPoolAccount(page, name);
   if (where === ONB.addressPath) {
     // First use: join Elmhurst Road Neighbours as a house, skip verification, finish onboarding once.
-    await joinElmhurstToProfile(page);
-    await page.locator('input[name="safety"]').check({ force: true });
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByRole('heading', { name: ONB.inviteHeading })).toBeVisible();
-    await page.getByRole('link', { name: /^(Skip|Continue)$/ }).click();
-    await expect(page).toHaveURL(/\/home/, { timeout: 20_000 });
+    await finishAsUnverifiedMember(page);
   } else if (where.startsWith('/onboarding')) {
     throw new Error(`PARKED ACCOUNT "${name}" is stuck part-way through onboarding (on ${where})`);
   }
-  // Clear the one-off welcome post prompt and tour if they show.
+  await clearWelcomeAndTour(page);
+  where = new URL(page.url()).pathname;
+  return { email: poolAddress(name), where };
+}
+
+/** From the address step: join Elmhurst Road Neighbours as a house, skip verification and finish onboarding. */
+export async function finishAsUnverifiedMember(page: Page) {
+  await joinElmhurstToProfile(page);
+  await page.locator('input[name="safety"]').check({ force: true });
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: ONB.inviteHeading })).toBeVisible();
+  await page.getByRole('link', { name: /^(Skip|Continue)$/ }).click();
+  await expect(page).toHaveURL(/\/home/, { timeout: 20_000 });
+  await clearWelcomeAndTour(page);
+}
+
+/** A brand-new unverified resident of Elmhurst Road Neighbours (one sign-up code email). */
+export async function freshMember(page: Page, tag: string): Promise<string> {
+  const email = await signUpToAddress(page, tag, 'Qa', 'Verify');
+  await finishAsUnverifiedMember(page);
+  return email;
+}
+
+/** Clears the one-off welcome post prompt and tour if they show. */
+export async function clearWelcomeAndTour(page: Page) {
   for (let i = 0; i < 12; i++) {
     const skip = page.getByRole('link', { name: 'Skip', exact: true }).or(page.getByRole('button', { name: 'Skip', exact: true })).first();
     const next = page.getByRole('button', { name: /^(Next|Done)$/ }).first();
@@ -136,6 +155,4 @@ export async function parkedMember(page: Page, name = 'member'): Promise<{ email
     else break;
     await page.waitForTimeout(400);
   }
-  where = new URL(page.url()).pathname;
-  return { email: poolAddress(name), where };
 }
