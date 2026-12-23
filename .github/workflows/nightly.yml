@@ -43,6 +43,9 @@ jobs:
       KEYS_INBOX_EMAIL: ${{ secrets.KEYS_INBOX_EMAIL }}
       KEYS_INBOX_APP_PASSWORD: ${{ secrets.KEYS_INBOX_APP_PASSWORD }}
       KEYS_RESET_PASSWORD: ${{ secrets.KEYS_RESET_PASSWORD }}
+      # A seeded committee member of Elmhurst Road Neighbours, for polls (residents can't create polls)
+      KEYS_COMMITTEE_EMAIL: ${{ secrets.KEYS_COMMITTEE_EMAIL }}
+      KEYS_COMMITTEE_PASSWORD: ${{ secrets.KEYS_COMMITTEE_PASSWORD }}
       RUN_MODE: ${{ inputs.mode || 'nightly' }}
       # Invite codes and similar, kept between runs so they don't need new sign-ups.
       QA_STATE_DIR: .qa-state
