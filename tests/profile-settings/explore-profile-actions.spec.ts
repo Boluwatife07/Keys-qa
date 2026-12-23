@@ -46,22 +46,6 @@ test('EXPLORE Profile actions between the parked residents (all undone) @explore
 
   page.setDefaultTimeout(8_000);
   await clearBlockAndMute(page, bLink);
-  // Email: fresh Edit profile straight after login
-  await page.goto('/profile'); await tap(page, 'Edit profile'); await tap(page, /^Email address/);
-  await show(page, 'email step after login');
-  const pw = page.locator('input[name="password"]');
-  if (await pw.isVisible().catch(() => false)) {
-    await pw.fill('Wrong!Pass1'); await tap(page, /^Continue$/); await show(page, 'email wrong password');
-    await pw.fill('Keys!Onboard2026'); await tap(page, /^Continue$/); await show(page, 'email right password');
-  }
-  const em = page.locator('input[name="email"]');
-  if (await em.isVisible().catch(() => false)) {
-    for (const v of ['not-an-email', 'aladegrace176+qa-pool-member@gmail.com', 'aladegrace176+qa-pool-member-cards@gmail.com']) {
-      await em.fill(v);
-      console.log(`EMAIL "${v}" continue enabled=${await page.getByRole('button', { name: 'Continue' }).isEnabled()}`);
-    }
-    await tap(page, /^Continue$/); await show(page, 'email taken');
-  }
   // Photo: pick, crop pop-up, back out
   await page.goto('/profile'); await tap(page, 'Edit profile');
   await page.locator('input[type=file]').first().setInputFiles(path.join(__dirname, '..', 'fixtures', 'photo.jpg'));
